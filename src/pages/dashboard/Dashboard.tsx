@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, Plus, Zap } from "lucide-react";
+import { Bot, Plus, Zap, Sparkles } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -36,6 +36,8 @@ const Dashboard = () => {
 
   const used = profile?.credits_used ?? 0;
   const pct = Math.min(100, (used / creditLimit) * 100);
+  const exhausted = used >= creditLimit;
+  const isFree = profile?.plan !== "pro";
 
   return (
     <DashboardLayout>
@@ -66,6 +68,20 @@ const Dashboard = () => {
             </div>
           </div>
           <Progress value={pct} className="mt-4" />
+          {exhausted && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gradient-hero p-4 text-primary-foreground">
+              <div className="flex items-center gap-3">
+                <Sparkles className="h-5 w-5" />
+                <div>
+                  <p className="font-semibold">You're out of credits</p>
+                  <p className="text-sm opacity-90">
+                    {isFree ? "Upgrade to Pro for 5,000 credits/month." : "Add a 1,000-credit pack for $5."}
+                  </p>
+                </div>
+              </div>
+              <Button variant="secondary" size="sm">{isFree ? "Upgrade to Pro" : "Buy credits"}</Button>
+            </div>
+          )}
         </div>
 
         {loading ? (

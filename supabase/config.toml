@@ -1,1 +1,7 @@
 project_id = "lmocaczewncwpamyrdwq"
+
+[functions.chat]
+verify_jwt = false
+
+[functions.bot-config]
+verify_jwt = false
