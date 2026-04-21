@@ -14,6 +14,11 @@
   var SCRIPT_SRC = script.src || "";
   var ORIGIN = SCRIPT_SRC ? new URL(SCRIPT_SRC).origin : window.location.origin;
   var SUPABASE_URL = "https://lmocaczewncwpamyrdwq.supabase.co";
+  var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxtb2NhY3pld25jd3BhbXlyZHdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3NTg4NjksImV4cCI6MjA5MjMzNDg2OX0.HAnSE-5tSQps9nk5O0AlTTddABYeXEfpikNJjfIbiLw";
+  var AUTH_HEADERS = {
+    "apikey": SUPABASE_ANON_KEY,
+    "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+  };
 
   var PRIMARY = "#1a3a8f";
   var PRIMARY_DARK = "#13286b";
@@ -96,7 +101,9 @@
     if (!booted) {
       booted = true;
       // Fetch bot config for greeting + title
-      fetch(SUPABASE_URL + "/functions/v1/bot-config?id=" + encodeURIComponent(BOT_ID))
+      fetch(SUPABASE_URL + "/functions/v1/bot-config?id=" + encodeURIComponent(BOT_ID), {
+        headers: AUTH_HEADERS,
+      })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (cfg) {
           if (cfg && cfg.name) titleEl.textContent = cfg.name;
@@ -127,7 +134,7 @@
 
     fetch(SUPABASE_URL + "/functions/v1/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
       body: JSON.stringify({ chatbot_id: BOT_ID, question: q }),
     })
       .then(function (r) {
