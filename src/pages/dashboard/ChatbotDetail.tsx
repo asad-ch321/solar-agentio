@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Copy, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { ChatTester } from "@/components/dashboard/ChatTester";
 
 type Bot = {
   id: string;
@@ -99,6 +100,7 @@ const ChatbotDetail = () => {
         <Tabs defaultValue="settings">
           <TabsList>
             <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="test">Test chat</TabsTrigger>
             <TabsTrigger value="embed">Embed code</TabsTrigger>
           </TabsList>
 
@@ -124,6 +126,13 @@ const ChatbotDetail = () => {
             </div>
           </TabsContent>
 
+          <TabsContent value="test" className="mt-6">
+            <p className="mb-3 text-sm text-muted-foreground">
+              Try your chatbot in real time. Each message uses 1 credit.
+            </p>
+            <ChatTester chatbotId={bot.id} welcome={bot.welcome_message} />
+          </TabsContent>
+
           <TabsContent value="embed" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-6">
             <div>
               <h3 className="font-display text-lg font-semibold">Embed on your website</h3>
@@ -146,7 +155,7 @@ const ChatbotDetail = () => {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              The chat widget will appear in the bottom-right corner of your site. (Embed runtime ships in Phase 2.)
+              The chat widget will appear in the bottom-right corner of your site, branded with your chatbot's name and welcome message.
             </p>
           </TabsContent>
         </Tabs>
