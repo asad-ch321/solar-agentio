@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Bot, Loader2 } from "lucide-react";
+import { Bot, Loader2, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,8 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
 
   useEffect(() => {
     if (user) navigate("/dashboard", { replace: true });
@@ -34,16 +36,45 @@ const Auth = () => {
           options: { emailRedirectTo: `${window.location.origin}/dashboard` },
         });
         if (error) throw error;
-        toast.success("Account created! You're signed in.");
+        setAwaitingConfirmation(true);
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if (error) {
+          const msg = error.message?.toLowerCase() ?? "";
+          if (msg.includes("confirm") || msg.includes("not confirmed")) {
+            toast.error("Please confirm your email first. Check your inbox.");
+            setAwaitingConfirmation(true);
+            return;
+          }
+          throw error;
+        }
         toast.success("Welcome back!");
       }
     } catch (err: any) {
       toast.error(err.message || "Authentication failed");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!email) {
+      toast.error("Enter your email above first.");
+      return;
+    }
+    setResendLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+      });
+      if (error) throw error;
+      toast.success("Confirmation email sent! Check your inbox.");
+    } catch (err: any) {
+      toast.error(err.message || "Could not resend email");
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -56,6 +87,34 @@ const Auth = () => {
           </div>
           <span className="font-display text-xl font-bold">BotBuilder AI</span>
         </Link>
+        {awaitingConfirmation ? (
+          <div className="rounded-2xl border border-border bg-card p-8 shadow-elegant text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
+              <MailCheck className="h-7 w-7 text-primary" />
+            </div>
+            <h1 className="font-display text-2xl font-bold">Check your inbox</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              We sent a confirmation email to{" "}
+              <span className="font-medium text-foreground">{email || "your address"}</span>.
+              Click the link inside to activate your account.
+            </p>
+            <div className="mt-6 space-y-3">
+              <Button onClick={handleResend} variant="outline" className="w-full" disabled={resendLoading}>
+                {resendLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Resend confirmation email
+              </Button>
+              <button
+                onClick={() => {
+                  setAwaitingConfirmation(false);
+                  setMode("signin");
+                }}
+                className="text-sm text-muted-foreground hover:text-foreground"
+              >
+                Back to sign in
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="rounded-2xl border border-border bg-card p-8 shadow-elegant">
           <h1 className="font-display text-2xl font-bold">
             {mode === "signup" ? "Create your account" : "Welcome back"}
@@ -84,6 +143,7 @@ const Auth = () => {
             </button>
           </p>
         </div>
+        )}
       </div>
     </div>
   );
