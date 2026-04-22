@@ -18,6 +18,9 @@ export type Profile = {
   heard_from: string | null;
   onboarded_at: string | null;
   onboarding_completed: boolean;
+  job_title: string | null;
+  country: string | null;
+  team_size: string | null;
 };
 
 export const useProfile = () => {
