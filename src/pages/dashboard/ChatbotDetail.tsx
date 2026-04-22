@@ -446,9 +446,9 @@ const ChatbotDetail = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Phone</TableHead>
+                      {enabledFields.map((f) => (
+                        <TableHead key={`${f.key}-${f.custom_id ?? ""}`}>{f.label}</TableHead>
+                      ))}
                       <TableHead>Status</TableHead>
                       <TableHead>Date</TableHead>
                     </TableRow>
@@ -456,20 +456,37 @@ const ChatbotDetail = () => {
                   <TableBody>
                     {leads.map((l) => (
                       <TableRow key={l.id}>
-                        <TableCell className="font-medium">
-                          <div>{l.name}</div>
-                          {l.unanswered_question && (
-                            <div className="mt-1 text-xs text-muted-foreground">
-                              Asked: "{l.unanswered_question}"
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <a href={`mailto:${l.email}`} className="text-primary hover:underline">
-                            {l.email}
-                          </a>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{l.phone ?? "—"}</TableCell>
+                        {enabledFields.map((f, i) => {
+                          const colKey =
+                            f.key === "custom" ? f.custom_id || f.label : f.key;
+                          const v = fieldValue(l, colKey);
+                          if (i === 0) {
+                            return (
+                              <TableCell key={colKey} className="font-medium">
+                                <div>{v || "—"}</div>
+                                {l.unanswered_question && (
+                                  <div className="mt-1 text-xs text-muted-foreground">
+                                    Asked: "{l.unanswered_question}"
+                                  </div>
+                                )}
+                              </TableCell>
+                            );
+                          }
+                          if (f.key === "email" && v) {
+                            return (
+                              <TableCell key={colKey}>
+                                <a href={`mailto:${v}`} className="text-primary hover:underline">
+                                  {v}
+                                </a>
+                              </TableCell>
+                            );
+                          }
+                          return (
+                            <TableCell key={colKey} className="text-muted-foreground">
+                              {v || "—"}
+                            </TableCell>
+                          );
+                        })}
                         <TableCell>
                           {l.needs_followup ? (
                             <Badge variant="destructive">Needs follow up</Badge>
