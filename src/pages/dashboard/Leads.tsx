@@ -27,6 +27,7 @@ type Lead = {
   chatbot_id: string;
   name: string;
   email: string;
+  phone: string | null;
   created_at: string;
 };
 
@@ -46,7 +47,7 @@ const Leads = () => {
         supabase.from("chatbots").select("id,name").order("created_at", { ascending: false }),
         supabase
           .from("leads")
-          .select("id,chatbot_id,name,email,created_at")
+          .select("id,chatbot_id,name,email,phone,created_at")
           .order("created_at", { ascending: false }),
       ]);
       setBots((botData as Bot[]) ?? []);
@@ -71,10 +72,11 @@ const Leads = () => {
       toast.error("No leads to export");
       return;
     }
-    const header = ["Name", "Email", "Chatbot", "Date"];
+    const header = ["Name", "Email", "Phone", "Chatbot", "Date"];
     const rows = filtered.map((l) => [
       l.name,
       l.email,
+      l.phone ?? "",
       botName.get(l.chatbot_id) ?? "—",
       new Date(l.created_at).toISOString(),
     ]);
@@ -150,6 +152,7 @@ const Leads = () => {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Phone</TableHead>
                   <TableHead>Chatbot</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="w-12"></TableHead>
@@ -166,6 +169,9 @@ const Leads = () => {
                       >
                         {l.email}
                       </a>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {l.phone ?? "—"}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {botName.get(l.chatbot_id) ?? "—"}
