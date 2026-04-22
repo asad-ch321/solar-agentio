@@ -18,7 +18,8 @@ const NewChatbot = () => {
   const [loading, setLoading] = useState(false);
   const [siteUrl, setSiteUrl] = useState("");
   const [crawling, setCrawling] = useState(false);
-  const [crawlInfo, setCrawlInfo] = useState<{ url: string; chars: number } | null>(null);
+  const [crawlStage, setCrawlStage] = useState<string>("");
+  const [crawlInfo, setCrawlInfo] = useState<{ url: string; chars: number; pages: number; pageList: string[] } | null>(null);
 
   const handleCrawl = async () => {
     if (!siteUrl.trim()) {
@@ -28,6 +29,7 @@ const NewChatbot = () => {
     setCrawling(true);
     setCrawlInfo(null);
     setKnowledge("");
+    setCrawlStage("Crawling your website…");
     try {
       const { data, error } = await supabase.functions.invoke("crawl-site", {
         body: { url: siteUrl.trim() },
@@ -50,8 +52,15 @@ const NewChatbot = () => {
         return;
       }
       setKnowledge(data.text);
-      setCrawlInfo({ url: data.source_url ?? siteUrl, chars: data.length ?? data.text.length });
-      toast.success("Website learned! Your AI is ready to chat.");
+      const pageCount = data.pages_crawled ?? 1;
+      setCrawlStage(`Found ${pageCount} page${pageCount === 1 ? "" : "s"} — Training complete!`);
+      setCrawlInfo({
+        url: data.source_url ?? siteUrl,
+        chars: data.length ?? data.text.length,
+        pages: pageCount,
+        pageList: data.pages ?? [],
+      });
+      toast.success(`Trained on ${pageCount} page${pageCount === 1 ? "" : "s"}. Your AI is ready!`);
     } finally {
       setCrawling(false);
     }
@@ -128,16 +137,30 @@ const NewChatbot = () => {
               We'll fetch your site and let the AI learn it. JavaScript-only sites or pages behind login may not work.
             </p>
             {crawling && (
-              <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                Reading your website and teaching the AI…
+              <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>{crawlStage || "Crawling your website…"} This usually takes 10–20 seconds.</span>
               </div>
             )}
             {crawlInfo && !crawling && (
               <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                <div>
-                  AI trained on <span className="font-semibold">{crawlInfo.chars.toLocaleString()}</span> characters from{" "}
-                  <span className="font-mono">{crawlInfo.url}</span>. You can re-train anytime from the chatbot settings.
+                <div className="space-y-1">
+                  <div>
+                    Training complete! AI learned from <span className="font-semibold">{crawlInfo.pages}</span> page
+                    {crawlInfo.pages === 1 ? "" : "s"} ({crawlInfo.chars.toLocaleString()} characters) on{" "}
+                    <span className="font-mono">{crawlInfo.url}</span>.
+                  </div>
+                  {crawlInfo.pageList.length > 1 && (
+                    <details className="text-muted-foreground">
+                      <summary className="cursor-pointer">View crawled pages</summary>
+                      <ul className="ml-4 mt-1 list-disc space-y-0.5">
+                        {crawlInfo.pageList.map((p) => (
+                          <li key={p} className="font-mono break-all">{p}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </div>
               </div>
             )}
