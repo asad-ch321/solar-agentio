@@ -49,8 +49,9 @@ Deno.serve(async (req) => {
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) return json({ error: "AI gateway not configured" }, 500);
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
+    if (!GEMINI_API_KEY) return json({ error: "GEMINI_API_KEY is not configured" }, 500);
+    const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash-lite";
 
     // Service-role client (embed widget is unauthenticated; chatbot is the boundary)
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
@@ -120,40 +121,43 @@ KNOWLEDGE BASE:
 ${knowledge || "(empty)"}
 """`;
 
-    // 4. Build the message list (system + prior history + new user turn)
-    const messages = [
-      { role: "system", content: systemPrompt },
-      ...safeHistory.map((m: any) => ({ role: m.role, content: m.content })),
-      { role: "user", content: question },
+    // 4. Build Gemini contents (Gemini has no "system" role — pass it via systemInstruction).
+    const geminiContents = [
+      ...safeHistory.map((m: any) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }],
+      })),
+      { role: "user", parts: [{ text: question }] },
     ];
 
-    // 5. Call Lovable AI Gateway
-    const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    // 5. Call Google Gemini API directly
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+    const aiRes = await fetch(geminiUrl, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-lite",
-        messages,
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: geminiContents,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 512,
+        },
       }),
     });
 
     if (aiRes.status === 429) {
       return json({ error: "Rate limit exceeded. Please try again shortly." }, 429);
     }
-    if (aiRes.status === 402) {
-      return json({ error: "AI service unavailable (workspace credits required)." }, 402);
-    }
     if (!aiRes.ok) {
       const txt = await aiRes.text();
-      console.error("AI gateway error", aiRes.status, txt);
+      console.error("Gemini API error", aiRes.status, txt);
       return json({ error: "AI service error" }, 500);
     }
 
     const aiData = await aiRes.json();
-    const rawAnswer: string = (aiData?.choices?.[0]?.message?.content ?? "").trim();
+    const rawAnswer: string = (
+      aiData?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text ?? "").join("") ?? ""
+    ).trim();
 
     // Detect "cannot answer" → flag this conversation for team follow-up.
     const hasNoAnswerToken = rawAnswer.includes(NO_ANSWER);
