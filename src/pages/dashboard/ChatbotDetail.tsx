@@ -467,19 +467,34 @@ const ChatbotDetail = () => {
                       <TableHead>Name</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Phone</TableHead>
+                      <TableHead>Status</TableHead>
                       <TableHead>Date</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {leads.map((l) => (
                       <TableRow key={l.id}>
-                        <TableCell className="font-medium">{l.name}</TableCell>
+                        <TableCell className="font-medium">
+                          <div>{l.name}</div>
+                          {l.unanswered_question && (
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              Asked: "{l.unanswered_question}"
+                            </div>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <a href={`mailto:${l.email}`} className="text-primary hover:underline">
                             {l.email}
                           </a>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{l.phone ?? "—"}</TableCell>
+                        <TableCell>
+                          {l.needs_followup ? (
+                            <Badge variant="destructive">Needs follow up</Badge>
+                          ) : (
+                            <Badge variant="secondary">New</Badge>
+                          )}
+                        </TableCell>
                         <TableCell className="text-muted-foreground">
                           {new Date(l.created_at).toLocaleDateString()}
                         </TableCell>
