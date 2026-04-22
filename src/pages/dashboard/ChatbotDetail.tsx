@@ -101,9 +101,11 @@ const ChatbotDetail = () => {
         navigate("/dashboard");
         return;
       }
+      const raw = data as any;
       const normalized: Bot = {
-        ...(data as any),
-        appearance: { ...DEFAULT_APPEARANCE, ...((data as any).appearance ?? {}) },
+        ...raw,
+        appearance: normalizeAppearance(raw.appearance),
+        lead_fields: normalizeLeadFields(raw.lead_fields),
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
@@ -112,7 +114,7 @@ const ChatbotDetail = () => {
       const [{ data: leadData }, { data: msgData }] = await Promise.all([
         supabase
           .from("leads")
-          .select("id,name,email,phone,created_at,unanswered_question,needs_followup,status")
+          .select("id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status")
           .eq("chatbot_id", id)
           .order("created_at", { ascending: false }),
         supabase
@@ -136,7 +138,8 @@ const ChatbotDetail = () => {
         name: bot.name,
         welcome_message: bot.welcome_message,
         is_active: bot.is_active,
-        appearance: bot.appearance,
+        appearance: bot.appearance as any,
+        lead_fields: bot.lead_fields as any,
       })
       .eq("id", bot.id);
     setSaving(false);
