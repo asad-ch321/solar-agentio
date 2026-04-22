@@ -168,13 +168,14 @@
   var win = document.createElement("div");
   win.id = "bb-window";
   win.innerHTML =
-    '<div id="bb-header"><h3 id="bb-title">Chat</h3><button id="bb-close" aria-label="Close">×</button></div>' +
+    '<div id="bb-header"><div id="bb-header-left"><img id="bb-header-logo" alt="" style="display:none"/><h3 id="bb-title">Chat</h3></div><button id="bb-close" aria-label="Close">×</button></div>' +
     '<div id="bb-msgs"></div>' +
     '<form id="bb-form"><input id="bb-input" placeholder="Type your message…" autocomplete="off" maxlength="1000"/><button id="bb-send" type="submit">Send</button></form>' +
     '<div id="bb-footer">Powered by <a href="' + ORIGIN + '" target="_blank" rel="noopener">CrawlBot AI</a></div>';
 
   document.body.appendChild(bubble);
   document.body.appendChild(win);
+  applyAppearance();
 
   var msgsEl = win.querySelector("#bb-msgs");
   var titleEl = win.querySelector("#bb-title");
