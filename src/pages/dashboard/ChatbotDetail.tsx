@@ -89,6 +89,7 @@ const ChatbotDetail = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [crawling, setCrawling] = useState(false);
   const [siteUrl, setSiteUrl] = useState("");
+  const [crawlPages, setCrawlPages] = useState<number | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -150,6 +151,7 @@ const ChatbotDetail = () => {
       return;
     }
     setCrawling(true);
+    setCrawlPages(null);
     try {
       const { data, error } = await supabase.functions.invoke("crawl-site", {
         body: { url },
@@ -172,6 +174,7 @@ const ChatbotDetail = () => {
       }
       const now = new Date().toISOString();
       const sourceUrl = data.source_url ?? url;
+      const pageCount = data.pages_crawled ?? 1;
       const { error: upErr } = await supabase
         .from("chatbots")
         .update({
@@ -192,7 +195,8 @@ const ChatbotDetail = () => {
         last_crawled_at: now,
         crawl_status: "ready",
       });
-      toast.success(`AI re-trained on ${(data.length ?? data.text.length).toLocaleString()} characters.`);
+      setCrawlPages(pageCount);
+      toast.success(`AI re-trained on ${pageCount} page${pageCount === 1 ? "" : "s"} (${(data.length ?? data.text.length).toLocaleString()} characters).`);
     } finally {
       setCrawling(false);
     }
@@ -324,11 +328,22 @@ const ChatbotDetail = () => {
                   )}
                 </Button>
               </div>
+              {crawling && (
+                <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Crawling your website and reading multiple pages… This usually takes 10–20 seconds.</span>
+                </div>
+              )}
               {bot.crawl_status === "ready" && bot.faq_data ? (
                 <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
                   <div>
-                    AI is trained on <span className="font-semibold">{bot.faq_data.length.toLocaleString()}</span> characters
+                    AI is trained on{" "}
+                    {crawlPages !== null && (
+                      <><span className="font-semibold">{crawlPages}</span> page{crawlPages === 1 ? "" : "s"} (</>
+                    )}
+                    <span className="font-semibold">{bot.faq_data.length.toLocaleString()}</span> characters
+                    {crawlPages !== null && <>)</>}
                     {bot.source_url ? <> from <span className="font-mono">{bot.source_url}</span></> : null}.
                     {bot.last_crawled_at && (
                       <> Last updated {new Date(bot.last_crawled_at).toLocaleString()}.</>
