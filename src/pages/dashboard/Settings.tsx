@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Save, Trash2, KeyRound } from "lucide-react";
+import { Loader2, LogOut, Save, Trash2, KeyRound } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,11 @@ const Settings = () => {
     setSavingProfile(false);
     if (error) toast.error(error.message);
     else toast.success("Profile updated.");
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
   };
 
   const updateEmail = async (e: React.FormEvent) => {
@@ -213,6 +218,16 @@ const Settings = () => {
           </p>
           <Button asChild variant="outline" className="mt-4">
             <a href="/dashboard/billing">Manage billing</a>
+          </Button>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-6">
+          <h3 className="font-display text-lg font-semibold">Session</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sign out of your account on this device.
+          </p>
+          <Button variant="outline" className="mt-4" onClick={handleSignOut}>
+            <LogOut className="mr-2 h-4 w-4" /> Sign out
           </Button>
         </div>
 
