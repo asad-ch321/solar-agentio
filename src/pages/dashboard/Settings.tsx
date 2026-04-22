@@ -18,10 +18,43 @@ const Settings = () => {
   const [savingEmail, setSavingEmail] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [location, setLocation] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
     if (user?.email) setEmail(user.email);
   }, [user]);
+
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.full_name ?? "");
+      setPhone(profile.phone ?? "");
+      setLocation(profile.location ?? "");
+    }
+  }, [profile]);
+
+  const updateProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    if (fullName.length > 100 || phone.length > 30 || location.length > 100) {
+      toast.error("Please keep fields within reasonable lengths.");
+      return;
+    }
+    setSavingProfile(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: fullName.trim() || null,
+        phone: phone.trim() || null,
+        location: location.trim() || null,
+      })
+      .eq("id", user.id);
+    setSavingProfile(false);
+    if (error) toast.error(error.message);
+    else toast.success("Profile updated.");
+  };
 
   const updateEmail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,12 +109,61 @@ const Settings = () => {
         </div>
 
         <form
-          onSubmit={updateEmail}
+          onSubmit={updateProfile}
           className="space-y-4 rounded-xl border border-border bg-card p-6"
         >
           <div>
             <h3 className="font-display text-lg font-semibold">Profile</h3>
-            <p className="text-sm text-muted-foreground">Update your email address.</p>
+            <p className="text-sm text-muted-foreground">Your personal contact details.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="fullName">Full name</Label>
+              <Input
+                id="fullName"
+                value={fullName}
+                maxLength={100}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Jane Doe"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="phone">Phone</Label>
+              <Input
+                id="phone"
+                type="tel"
+                value={phone}
+                maxLength={30}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+1 555 123 4567"
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="location">Location / City</Label>
+              <Input
+                id="location"
+                value={location}
+                maxLength={100}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="San Francisco, USA"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={savingProfile}>
+              {savingProfile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              Save profile
+            </Button>
+          </div>
+        </form>
+
+        <form
+          onSubmit={updateEmail}
+          className="space-y-4 rounded-xl border border-border bg-card p-6"
+        >
+          <div>
+            <h3 className="font-display text-lg font-semibold">Email address</h3>
+            <p className="text-sm text-muted-foreground">We'll send a confirmation to your new email.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
