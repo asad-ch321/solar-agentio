@@ -9,6 +9,7 @@ import Auth from "./pages/Auth.tsx";
 import Dashboard from "./pages/dashboard/Dashboard.tsx";
 import NewChatbot from "./pages/dashboard/NewChatbot.tsx";
 import ChatbotDetail from "./pages/dashboard/ChatbotDetail.tsx";
+import Leads from "./pages/dashboard/Leads.tsx";
 import { AuthProvider } from "./contexts/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 
@@ -27,6 +28,7 @@ const App = () => (
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/dashboard/new" element={<ProtectedRoute><NewChatbot /></ProtectedRoute>} />
             <Route path="/dashboard/chatbot/:id" element={<ProtectedRoute><ChatbotDetail /></ProtectedRoute>} />
+            <Route path="/dashboard/leads" element={<ProtectedRoute><Leads /></ProtectedRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
