@@ -5,41 +5,20 @@ import { Loader2, Send, Bot, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 type Msg = { role: "user" | "assistant"; content: string };
+type Phase = "ask_name" | "ask_email" | "ask_phone" | "chat";
 
-const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
-const PHONE_RE = /(\+?\d[\d\s().-]{7,}\d)/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 
-// Heuristic name extractor — looks for "I'm X", "my name is X", or a short
-// 1-3 word reply that is mostly letters.
-function extractName(text: string): string | null {
-  const t = text.trim();
-  if (!t) return null;
-  const patterns = [
-    /\bmy name(?:'s| is)\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
-    /\bi(?:'m| am)\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
-    /\bcall me\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
-    /\bthis is\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
-  ];
-  for (const re of patterns) {
-    const m = t.match(re);
-    if (m) return cleanName(m[1]);
-  }
-  // Bare reply: "John", "John Smith"
-  if (/^[A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2}[.!]?$/.test(t)) {
-    return cleanName(t.replace(/[.!]+$/, ""));
-  }
-  return null;
-}
-
-function cleanName(s: string): string {
-  return s
+const cleanName = (s: string) =>
+  s
     .trim()
     .split(/\s+/)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(" ")
     .slice(0, 100);
-}
+
+const firstName = (s: string) => (s ? s.split(/\s+/)[0] : "");
 
 export const ChatTester = ({
   chatbotId,
@@ -51,91 +30,100 @@ export const ChatTester = ({
   businessName?: string;
 }) => {
   const greeting = useMemo(() => {
-    const w = (welcome || "").trim();
     const biz = (businessName || "").trim();
-    const opener = w
-      ? w
-      : `Hi there! 👋 Welcome${biz ? ` to ${biz}` : ""}. I'm here to help you today!`;
-    return `${opener}\n\nMay I know your name?`;
-  }, [welcome, businessName]);
+    return `Hi there! 👋 Welcome${biz ? ` to ${biz}` : ""}!\n\nBefore we start, I'd love to know who I'm talking to.\n\nWhat's your name?`;
+  }, [businessName]);
 
   const [messages, setMessages] = useState<Msg[]>([{ role: "assistant", content: greeting }]);
+  const [phase, setPhase] = useState<Phase>("ask_name");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [visitorName, setVisitorName] = useState("");
-  const [visitorEmail, setVisitorEmail] = useState("");
-  const [visitorPhone, setVisitorPhone] = useState("");
-  const [pendingUnanswered, setPendingUnanswered] = useState("");
-  const [leadSaved, setLeadSaved] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [leadId, setLeadId] = useState<string>("");
+  const [savingLead, setSavingLead] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Reset when bot changes
+  // Reset whenever the bot or its welcome/business changes
   useEffect(() => {
     setMessages([{ role: "assistant", content: greeting }]);
-    setVisitorName("");
-    setVisitorEmail("");
-    setVisitorPhone("");
-    setPendingUnanswered("");
-    setLeadSaved(false);
+    setPhase("ask_name");
+    setName("");
+    setEmail("");
+    setPhone("");
+    setLeadId("");
   }, [chatbotId, greeting]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
 
-  const saveLead = async (n: string, e: string, p: string, unanswered: string) => {
-    if (leadSaved || !n || !e) return;
+  const pushAssistant = (content: string) =>
+    setMessages((m) => [...m, { role: "assistant", content }]);
+
+  const saveLead = async (opts: {
+    n: string;
+    e: string;
+    p: string;
+    unanswered?: string;
+    needsFollowup?: boolean;
+  }) => {
+    setSavingLead(true);
     try {
       const { error } = await supabase.functions.invoke("lead", {
         body: {
           chatbot_id: chatbotId,
-          name: n,
-          email: e,
-          phone: p || null,
-          unanswered_question: unanswered || null,
-          needs_followup: !!unanswered,
+          name: opts.n,
+          email: opts.e,
+          phone: opts.p || null,
+          unanswered_question: opts.unanswered || null,
+          needs_followup: !!opts.needsFollowup,
         },
       });
-      if (!error) setLeadSaved(true);
-    } catch {
-      /* silent */
+      if (!error) setLeadId("saved");
+    } finally {
+      setSavingLead(false);
     }
   };
 
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = input.trim();
-    if (!q || loading) return;
-
-    // Capture visitor info from this turn (locally, naturally)
-    let nextName = visitorName;
-    let nextEmail = visitorEmail;
-    let nextPhone = visitorPhone;
-
-    if (!nextName) {
-      const maybe = extractName(q);
-      if (maybe) nextName = maybe;
+  const handleIntake = async (raw: string) => {
+    if (phase === "ask_name") {
+      const n = cleanName(raw);
+      if (!n || n.length < 2) {
+        pushAssistant("Could you share your name so I know what to call you? 😊");
+        return;
+      }
+      setName(n);
+      pushAssistant(`Nice to meet you ${firstName(n)}!\n\nWhat's your email address?`);
+      setPhase("ask_email");
+      return;
     }
-    const emailMatch = q.match(EMAIL_RE);
-    if (emailMatch && !nextEmail) nextEmail = emailMatch[0].toLowerCase();
-    const phoneMatch = q.match(PHONE_RE);
-    if (phoneMatch && !nextPhone) nextPhone = phoneMatch[0].trim();
+    if (phase === "ask_email") {
+      const e = raw.trim().toLowerCase();
+      if (!EMAIL_RE.test(e)) {
+        pushAssistant("Hmm, that doesn't look like a valid email. Could you double-check it?");
+        return;
+      }
+      setEmail(e);
+      pushAssistant("And your phone number? (optional — just type *skip* if you'd rather not)");
+      setPhase("ask_phone");
+      return;
+    }
+    if (phase === "ask_phone") {
+      const p = raw.trim();
+      const phoneClean = /^skip$|^no$|^n\/a$/i.test(p) ? "" : p;
+      setPhone(phoneClean);
+      // Save the lead immediately
+      await saveLead({ n: name, e: email, p: phoneClean });
+      pushAssistant(`Perfect! How can I help you today, ${firstName(name)}? 😊`);
+      setPhase("chat");
+      return;
+    }
+  };
 
-    if (nextName !== visitorName) setVisitorName(nextName);
-    if (nextEmail !== visitorEmail) setVisitorEmail(nextEmail);
-    if (nextPhone !== visitorPhone) setVisitorPhone(nextPhone);
-
-    const newUserMsg: Msg = { role: "user", content: q };
-    const history = [...messages, newUserMsg];
-    setMessages(history);
-    setInput("");
+  const handleChat = async (q: string) => {
     setLoading(true);
-
-    // Save the lead the moment we have name + email
-    if (nextName && nextEmail && !leadSaved) {
-      saveLead(nextName, nextEmail, nextPhone, pendingUnanswered);
-    }
-
     try {
       const res = await fetch(`${SUPABASE_URL}/functions/v1/chat`, {
         method: "POST",
@@ -144,27 +132,53 @@ export const ChatTester = ({
           chatbot_id: chatbotId,
           question: q,
           history: messages.map((m) => ({ role: m.role, content: m.content })),
-          visitor: { name: nextName, email: nextEmail },
+          visitor: { name, email },
         }),
       });
       const body = await res.json();
       let text: string;
+      let needsFollowup = false;
       if (res.status === 402) text = body.message || "Monthly message limit reached.";
       else if (res.status === 429) text = "Too many requests, please try again shortly.";
       else if (!res.ok) text = body.error || "Something went wrong.";
       else {
         text = body.answer;
-        if (body.needs_lead && !pendingUnanswered) {
-          setPendingUnanswered(q);
-        }
+        needsFollowup = !!body.needs_followup;
       }
-      setMessages((m) => [...m, { role: "assistant", content: text }]);
+      pushAssistant(text);
+
+      if (needsFollowup) {
+        // Flag the existing lead row for follow-up with the unanswered question
+        void saveLead({ n: name, e: email, p: phone, unanswered: q, needsFollowup: true });
+      }
     } catch {
-      setMessages((m) => [...m, { role: "assistant", content: "Network error." }]);
+      pushAssistant("Network error.");
     } finally {
       setLoading(false);
     }
   };
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = input.trim();
+    if (!q || loading || savingLead) return;
+    setMessages((m) => [...m, { role: "user", content: q }]);
+    setInput("");
+    if (phase === "chat") {
+      void handleChat(q);
+    } else {
+      void handleIntake(q);
+    }
+  };
+
+  const placeholder =
+    phase === "ask_name"
+      ? "Type your name…"
+      : phase === "ask_email"
+        ? "you@example.com"
+        : phase === "ask_phone"
+          ? "+1 555 0100 or 'skip'"
+          : "Type your message…";
 
   return (
     <div className="flex h-[520px] flex-col rounded-xl border border-border bg-card">
@@ -174,10 +188,10 @@ export const ChatTester = ({
             <Bot className="h-4 w-4" />
             <span className="text-sm font-semibold">Live preview</span>
           </div>
-          {visitorName && (
+          {name && (
             <span className="text-xs opacity-80">
-              {visitorName}
-              {visitorEmail ? ` · ${visitorEmail}` : ""}
+              {name}
+              {email ? ` · ${email}` : ""}
             </span>
           )}
         </div>
@@ -206,7 +220,7 @@ export const ChatTester = ({
             )}
           </div>
         ))}
-        {loading && (
+        {(loading || savingLead) && (
           <div className="flex gap-2">
             <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
               <Bot className="h-3.5 w-3.5" />
@@ -221,11 +235,21 @@ export const ChatTester = ({
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Type your message…"
+          placeholder={placeholder}
           maxLength={1000}
-          disabled={loading}
+          disabled={loading || savingLead}
+          type={phase === "ask_email" ? "email" : phase === "ask_phone" ? "tel" : "text"}
+          autoComplete={
+            phase === "ask_name"
+              ? "name"
+              : phase === "ask_email"
+                ? "email"
+                : phase === "ask_phone"
+                  ? "tel"
+                  : "off"
+          }
         />
-        <Button type="submit" size="icon" disabled={loading || !input.trim()}>
+        <Button type="submit" size="icon" disabled={loading || savingLead || !input.trim()}>
           <Send className="h-4 w-4" />
         </Button>
       </form>
