@@ -38,21 +38,26 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
 import { useProfile } from "@/hooks/useProfile";
-
-type Appearance = {
-  primary_color: string;
-  theme: "light" | "dark";
-  position: "bottom-right" | "bottom-left";
-  header_text: string;
-};
+import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEditor";
+import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
+import {
+  Appearance,
+  DEFAULT_APPEARANCE,
+  LeadField,
+  isPro as isProPlan,
+  normalizeAppearance,
+  normalizeLeadFields,
+} from "@/lib/chatbot-config";
 
 type Bot = {
   id: string;
+  user_id: string;
   name: string;
   welcome_message: string;
   faq_data: string;
   is_active: boolean;
   appearance: Appearance;
+  lead_fields: LeadField[];
   source_url: string | null;
   last_crawled_at: string | null;
   crawl_status: string;
@@ -63,6 +68,7 @@ type Lead = {
   name: string;
   email: string;
   phone: string | null;
+  extras: Record<string, string> | null;
   created_at: string;
   unanswered_question: string | null;
   needs_followup: boolean;
@@ -70,13 +76,6 @@ type Lead = {
 };
 
 type Message = { created_at: string };
-
-const DEFAULT_APPEARANCE: Appearance = {
-  primary_color: "#1a3a8f",
-  theme: "light",
-  position: "bottom-right",
-  header_text: "",
-};
 
 const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
@@ -102,9 +101,11 @@ const ChatbotDetail = () => {
         navigate("/dashboard");
         return;
       }
+      const raw = data as any;
       const normalized: Bot = {
-        ...(data as any),
-        appearance: { ...DEFAULT_APPEARANCE, ...((data as any).appearance ?? {}) },
+        ...raw,
+        appearance: normalizeAppearance(raw.appearance),
+        lead_fields: normalizeLeadFields(raw.lead_fields),
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
@@ -113,7 +114,7 @@ const ChatbotDetail = () => {
       const [{ data: leadData }, { data: msgData }] = await Promise.all([
         supabase
           .from("leads")
-          .select("id,name,email,phone,created_at,unanswered_question,needs_followup,status")
+          .select("id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status")
           .eq("chatbot_id", id)
           .order("created_at", { ascending: false }),
         supabase
@@ -137,7 +138,8 @@ const ChatbotDetail = () => {
         name: bot.name,
         welcome_message: bot.welcome_message,
         is_active: bot.is_active,
-        appearance: bot.appearance,
+        appearance: bot.appearance as any,
+        lead_fields: bot.lead_fields as any,
       })
       .eq("id", bot.id);
     setSaving(false);
@@ -204,16 +206,33 @@ const ChatbotDetail = () => {
     }
   };
 
+  // Fields enabled by the bot owner — used to drive both the leads table columns
+  // and the CSV export, so users only see what they actually collect.
+  const enabledFields = useMemo(
+    () => (bot?.lead_fields ?? []).filter((f) => f.enabled),
+    [bot?.lead_fields],
+  );
+
+  const fieldValue = (l: Lead, key: string): string => {
+    if (key === "name") return l.name ?? "";
+    if (key === "email") return l.email ?? "";
+    if (key === "phone") return l.phone ?? "";
+    return (l.extras && (l.extras as Record<string, string>)[key]) ?? "";
+  };
+
   const exportLeadsCsv = () => {
     if (leads.length === 0) {
       toast.error("No leads to export");
       return;
     }
-    const header = ["Name", "Email", "Phone", "Date"];
+    const cols = enabledFields.map((f) => ({
+      key: f.key === "custom" ? f.custom_id || f.label : f.key,
+      label: f.label,
+    }));
+    const header = [...cols.map((c) => c.label), "Status", "Date"];
     const rows = leads.map((l) => [
-      l.name,
-      l.email,
-      l.phone ?? "",
+      ...cols.map((c) => fieldValue(l, c.key)),
+      l.needs_followup ? "Needs follow up" : "New",
       new Date(l.created_at).toISOString(),
     ]);
     const csv = [header, ...rows]
@@ -358,6 +377,12 @@ const ChatbotDetail = () => {
                 </p>
               )}
             </div>
+            <div className="border-t border-border pt-6">
+              <LeadFieldsEditor
+                fields={bot.lead_fields}
+                onChange={(next) => setBot({ ...bot, lead_fields: next })}
+              />
+            </div>
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -374,86 +399,22 @@ const ChatbotDetail = () => {
               chatbotId={bot.id}
               welcome={bot.welcome_message}
               businessName={profile?.business_name ?? bot.name}
+              leadFields={bot.lead_fields}
+              appearance={bot.appearance}
+              isPro={isProPlan(profile?.plan)}
             />
           </TabsContent>
 
-          <TabsContent value="appearance" className="mt-6 space-y-6 rounded-xl border border-border bg-card p-6">
-            <div>
-              <h3 className="font-display text-lg font-semibold">Widget appearance</h3>
-              <p className="text-sm text-muted-foreground">
-                Customize how the embedded chat looks on your website.
-              </p>
-            </div>
-            <div className="grid gap-6 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Primary color</Label>
-                <div className="flex items-center gap-3">
-                  <Input
-                    type="color"
-                    value={bot.appearance.primary_color}
-                    onChange={(e) => updateAppearance({ primary_color: e.target.value })}
-                    className="h-10 w-16 cursor-pointer p-1"
-                  />
-                  <Input
-                    value={bot.appearance.primary_color}
-                    onChange={(e) => updateAppearance({ primary_color: e.target.value })}
-                    placeholder="#1a3a8f"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Theme</Label>
-                <Select
-                  value={bot.appearance.theme}
-                  onValueChange={(v) => updateAppearance({ theme: v as Appearance["theme"] })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="light">Light</SelectItem>
-                    <SelectItem value="dark">Dark</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Position</Label>
-                <Select
-                  value={bot.appearance.position}
-                  onValueChange={(v) => updateAppearance({ position: v as Appearance["position"] })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bottom-right">Bottom right</SelectItem>
-                    <SelectItem value="bottom-left">Bottom left</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Header text</Label>
-                <Input
-                  value={bot.appearance.header_text}
-                  onChange={(e) => updateAppearance({ header_text: e.target.value })}
-                  placeholder={bot.name}
-                  maxLength={60}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Shown at the top of the widget. Defaults to chatbot name when empty.
-                </p>
-              </div>
-            </div>
-            <div
-              className="rounded-lg border border-border p-4"
-              style={{
-                background: bot.appearance.theme === "dark" ? "#0f172a" : "#f8fafc",
-              }}
-            >
-              <div
-                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"
-                style={{ background: bot.appearance.primary_color }}
-              >
-                {bot.appearance.header_text || bot.name}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">Live color preview</p>
-            </div>
+          <TabsContent value="appearance" className="mt-6 space-y-6">
+            <AppearanceEditor
+              appearance={bot.appearance}
+              onChange={updateAppearance}
+              isPro={isProPlan(profile?.plan)}
+              userId={bot.user_id}
+              chatbotId={bot.id}
+              botName={bot.name}
+              welcome={bot.welcome_message}
+            />
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -485,9 +446,9 @@ const ChatbotDetail = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Phone</TableHead>
+                      {enabledFields.map((f) => (
+                        <TableHead key={`${f.key}-${f.custom_id ?? ""}`}>{f.label}</TableHead>
+                      ))}
                       <TableHead>Status</TableHead>
                       <TableHead>Date</TableHead>
                     </TableRow>
@@ -495,20 +456,37 @@ const ChatbotDetail = () => {
                   <TableBody>
                     {leads.map((l) => (
                       <TableRow key={l.id}>
-                        <TableCell className="font-medium">
-                          <div>{l.name}</div>
-                          {l.unanswered_question && (
-                            <div className="mt-1 text-xs text-muted-foreground">
-                              Asked: "{l.unanswered_question}"
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <a href={`mailto:${l.email}`} className="text-primary hover:underline">
-                            {l.email}
-                          </a>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{l.phone ?? "—"}</TableCell>
+                        {enabledFields.map((f, i) => {
+                          const colKey =
+                            f.key === "custom" ? f.custom_id || f.label : f.key;
+                          const v = fieldValue(l, colKey);
+                          if (i === 0) {
+                            return (
+                              <TableCell key={colKey} className="font-medium">
+                                <div>{v || "—"}</div>
+                                {l.unanswered_question && (
+                                  <div className="mt-1 text-xs text-muted-foreground">
+                                    Asked: "{l.unanswered_question}"
+                                  </div>
+                                )}
+                              </TableCell>
+                            );
+                          }
+                          if (f.key === "email" && v) {
+                            return (
+                              <TableCell key={colKey}>
+                                <a href={`mailto:${v}`} className="text-primary hover:underline">
+                                  {v}
+                                </a>
+                              </TableCell>
+                            );
+                          }
+                          return (
+                            <TableCell key={colKey} className="text-muted-foreground">
+                              {v || "—"}
+                            </TableCell>
+                          );
+                        })}
                         <TableCell>
                           {l.needs_followup ? (
                             <Badge variant="destructive">Needs follow up</Badge>

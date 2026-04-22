@@ -21,12 +21,48 @@
 
   var APPEARANCE = {
     primary_color: "#1a3a8f",
-    theme: "light",
-    position: "bottom-right",
+    bubble_color: "#1a3a8f",
+    bubble_position: "bottom-right",
+    bubble_size: "medium",
+    bubble_icon_url: "",
+    header_bg: "#1a3a8f",
+    header_text_color: "#ffffff",
     header_text: "",
+    header_logo_url: "",
+    bot_avatar_url: "",
+    chat_bg: "#f8fafc",
+    user_bubble_color: "#1a3a8f",
+    bot_bubble_color: "#ffffff",
+    theme: "light",
+    font_family: "system",
+    show_branding: true,
   };
   var BOT_NAME = "";
   var BUSINESS_NAME = "";
+  var PLAN = "free";
+  var LEAD_FIELDS = [
+    { key: "name", label: "Full Name", enabled: true, required: true },
+    { key: "email", label: "Email Address", enabled: true, required: true },
+    { key: "phone", label: "Phone Number", enabled: true, required: false },
+  ];
+  var FONT_STACKS = {
+    system: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",
+    inter: "'Inter',-apple-system,BlinkMacSystemFont,sans-serif",
+    poppins: "'Poppins',-apple-system,BlinkMacSystemFont,sans-serif",
+    roboto: "'Roboto',-apple-system,BlinkMacSystemFont,sans-serif",
+    playfair: "'Playfair Display',Georgia,serif",
+  };
+  var BUBBLE_PX = { small: 48, medium: 60, large: 72 };
+  var FIELD_PROMPTS = {
+    name: function () { return "Before we start, I'd love to know who I'm talking to.\n\nWhat's your name?"; },
+    email: function (n) { return "Nice to meet you " + n + "!\n\nWhat's your email address?"; },
+    phone: function () { return "And your phone number? (optional — type 'skip' if you'd rather not)"; },
+    location: function () { return "Where are you located? (city or country)"; },
+    company: function () { return "What company are you with?"; },
+    job_title: function () { return "What's your job title?"; },
+    website: function () { return "Do you have a website? (paste the URL or type 'skip')"; },
+    custom: function () { return "One more quick question — could you share that with me?"; },
+  };
 
   function darken(hex, amt) {
     var c = hex.replace("#", "");
@@ -43,20 +79,30 @@
 
   function applyAppearance() {
     var P = APPEARANCE.primary_color || "#1a3a8f";
+    var BUB = APPEARANCE.bubble_color || P;
+    var USER_BG = APPEARANCE.user_bubble_color || P;
+    var BOT_BG = APPEARANCE.bot_bubble_color || "#ffffff";
+    var HEADER_BG = APPEARANCE.header_bg || P;
+    var HEADER_TXT = APPEARANCE.header_text_color || "#ffffff";
+    var CHAT_BG = APPEARANCE.chat_bg || "#f8fafc";
+    var FONT = FONT_STACKS[APPEARANCE.font_family] || FONT_STACKS.system;
+    var SIZE = BUBBLE_PX[APPEARANCE.bubble_size] || 60;
     var P_DARK = darken(P, 30);
+    var BUB_DARK = darken(BUB, 30);
     var dark = APPEARANCE.theme === "dark";
-    var pos = APPEARANCE.position || "bottom-right";
+    var pos = APPEARANCE.bubble_position || APPEARANCE.position || "bottom-right";
     var posBubble = pos === "bottom-left"
       ? "bottom:20px;left:20px;right:auto"
       : "bottom:20px;right:20px;left:auto";
+    var winOffset = (SIZE + 32) + "px";
     var posWin = pos === "bottom-left"
-      ? "bottom:92px;left:20px;right:auto"
-      : "bottom:92px;right:20px;left:auto";
+      ? "bottom:" + winOffset + ";left:20px;right:auto"
+      : "bottom:" + winOffset + ";right:20px;left:auto";
 
     var winBg = dark ? "#0f172a" : "#fff";
     var winText = dark ? "#e2e8f0" : "#0f172a";
-    var msgsBg = dark ? "#020617" : "#f8fafc";
-    var botBg = dark ? "#1e293b" : "#fff";
+    var msgsBg = CHAT_BG;
+    var botBg = BOT_BG;
     var botBorder = dark ? "#334155" : "#e5e7eb";
     var inputBg = dark ? "#1e293b" : "#fff";
     var inputBorder = dark ? "#334155" : "#e5e7eb";
@@ -64,33 +110,54 @@
     var footerBorder = dark ? "#1e293b" : "#f1f5f9";
 
     var css =
-      "#bb-bubble{position:fixed;" + posBubble + ";width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg," + P + "," + P_DARK + ");box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2147483646;border:none;transition:transform .2s}" +
+      "#bb-bubble{position:fixed;" + posBubble + ";width:" + SIZE + "px;height:" + SIZE + "px;border-radius:50%;background:linear-gradient(135deg," + BUB + "," + BUB_DARK + ");box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2147483646;border:none;transition:transform .2s;overflow:hidden}" +
       "#bb-bubble:hover{transform:scale(1.06)}" +
-      "#bb-bubble svg{width:28px;height:28px;color:#fff}" +
-      "#bb-window{position:fixed;" + posWin + ";width:360px;max-width:calc(100vw - 40px);height:520px;max-height:calc(100vh - 120px);background:" + winBg + ";color:" + winText + ";border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);z-index:2147483647;display:none;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;border:1px solid " + botBorder + "}" +
+      "#bb-bubble svg{width:" + Math.round(SIZE * 0.5) + "px;height:" + Math.round(SIZE * 0.5) + "px;color:#fff}" +
+      "#bb-bubble img{width:60%;height:60%;border-radius:50%;object-fit:cover}" +
+      "#bb-window{position:fixed;" + posWin + ";width:360px;max-width:calc(100vw - 40px);height:520px;max-height:calc(100vh - 120px);background:" + winBg + ";color:" + winText + ";border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);z-index:2147483647;display:none;flex-direction:column;overflow:hidden;font-family:" + FONT + ";border:1px solid " + botBorder + "}" +
       "#bb-window.open{display:flex}" +
-      "#bb-header{background:linear-gradient(135deg," + P + "," + P_DARK + ");color:#fff;padding:16px;display:flex;align-items:center;justify-content:space-between}" +
-      "#bb-header h3{margin:0;font-size:15px;font-weight:600}" +
-      "#bb-close{background:transparent;border:none;color:#fff;cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:6px}" +
+      "#bb-header{background:" + HEADER_BG + ";color:" + HEADER_TXT + ";padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}" +
+      "#bb-header-left{display:flex;align-items:center;gap:10px;overflow:hidden;flex:1}" +
+      "#bb-header-logo{width:28px;height:28px;border-radius:6px;object-fit:cover;background:rgba(255,255,255,.2);flex-shrink:0}" +
+      "#bb-header h3{margin:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      "#bb-close{background:transparent;border:none;color:" + HEADER_TXT + ";cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:6px}" +
       "#bb-close:hover{background:rgba(255,255,255,.15)}" +
       "#bb-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:" + msgsBg + "}" +
-      ".bb-msg{max-width:80%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}" +
-      ".bb-bot{background:" + botBg + ";color:" + winText + ";align-self:flex-start;border:1px solid " + botBorder + ";border-bottom-left-radius:4px}" +
-      ".bb-user{background:" + P + ";color:#fff;align-self:flex-end;border-bottom-right-radius:4px}" +
+      ".bb-row{display:flex;align-items:flex-end;gap:6px;max-width:100%}" +
+      ".bb-row.user{justify-content:flex-end}" +
+      ".bb-avatar{width:24px;height:24px;border-radius:50%;flex-shrink:0;object-fit:cover;background:" + BUB + "}" +
+      ".bb-msg{max-width:78%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}" +
+      ".bb-bot{background:" + botBg + ";color:" + winText + ";border:1px solid " + botBorder + ";border-bottom-left-radius:4px}" +
+      ".bb-user{background:" + USER_BG + ";color:#fff;border-bottom-right-radius:4px}" +
       ".bb-typing{display:inline-flex;gap:4px;padding:4px 0}" +
       ".bb-typing span{width:6px;height:6px;background:#94a3b8;border-radius:50%;animation:bb-bounce 1.2s infinite}" +
       ".bb-typing span:nth-child(2){animation-delay:.15s}.bb-typing span:nth-child(3){animation-delay:.3s}" +
       "@keyframes bb-bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}" +
       "#bb-form{display:flex;gap:8px;padding:12px;border-top:1px solid " + botBorder + ";background:" + winBg + "}" +
       "#bb-input{flex:1;padding:10px 12px;border:1px solid " + inputBorder + ";background:" + inputBg + ";color:" + winText + ";border-radius:10px;font-size:14px;font-family:inherit;outline:none}" +
-      "#bb-input:focus{border-color:" + P + "}" +
-      "#bb-send{background:" + P + ";color:#fff;border:none;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer;font-size:14px}" +
+      "#bb-input:focus{border-color:" + BUB + "}" +
+      "#bb-send{background:" + BUB + ";color:#fff;border:none;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer;font-size:14px}" +
       "#bb-send:disabled{opacity:.5;cursor:not-allowed}" +
       "#bb-footer{padding:6px;text-align:center;font-size:11px;color:" + footerColor + ";background:" + winBg + ";border-top:1px solid " + footerBorder + "}" +
       "#bb-footer a{color:" + footerColor + ";text-decoration:none}";
     styleEl.textContent = css;
+
+    // Update bubble icon if a custom one is set
+    if (bubble) {
+      if (APPEARANCE.bubble_icon_url) {
+        bubble.innerHTML = '<img src="' + APPEARANCE.bubble_icon_url + '" alt="Open chat"/>';
+      } else if (bubble.querySelector("img")) {
+        bubble.innerHTML = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>';
+      }
+    }
+
+    // Toggle footer (branding) visibility — Free always shows it, Pro can hide
+    var footer = document.getElementById("bb-footer");
+    if (footer) {
+      var showBranding = PLAN === "pro" ? APPEARANCE.show_branding !== false : true;
+      footer.style.display = showBranding ? "block" : "none";
+    }
   }
-  applyAppearance();
 
   // ---------- DOM ----------
   var bubble = document.createElement("button");
@@ -101,13 +168,14 @@
   var win = document.createElement("div");
   win.id = "bb-window";
   win.innerHTML =
-    '<div id="bb-header"><h3 id="bb-title">Chat</h3><button id="bb-close" aria-label="Close">×</button></div>' +
+    '<div id="bb-header"><div id="bb-header-left"><img id="bb-header-logo" alt="" style="display:none"/><h3 id="bb-title">Chat</h3></div><button id="bb-close" aria-label="Close">×</button></div>' +
     '<div id="bb-msgs"></div>' +
     '<form id="bb-form"><input id="bb-input" placeholder="Type your message…" autocomplete="off" maxlength="1000"/><button id="bb-send" type="submit">Send</button></form>' +
     '<div id="bb-footer">Powered by <a href="' + ORIGIN + '" target="_blank" rel="noopener">CrawlBot AI</a></div>';
 
   document.body.appendChild(bubble);
   document.body.appendChild(win);
+  applyAppearance();
 
   var msgsEl = win.querySelector("#bb-msgs");
   var titleEl = win.querySelector("#bb-title");
@@ -117,18 +185,23 @@
 
   // ---------- conversational state ----------
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-  var PHASE = "ask_name"; // ask_name -> ask_email -> ask_phone -> chat
   var STATE_KEY = "bb-state-" + BOT_ID;
-  var visitor = { name: "", email: "", phone: "", leadSaved: false };
+  // stepIdx: -1 = chatting, otherwise index into enabled lead fields
+  var stepIdx = 0;
+  var collected = {};
+  var visitor = { collected: {}, leadSaved: false };
   try {
     var saved = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
     if (saved && typeof saved === "object") {
       visitor = Object.assign(visitor, saved);
+      collected = visitor.collected || {};
     }
   } catch (e) {}
-  if (visitor.name && visitor.email) PHASE = "chat";
 
-  function persist() { try { localStorage.setItem(STATE_KEY, JSON.stringify(visitor)); } catch (e) {} }
+  function persist() {
+    visitor.collected = collected;
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(visitor)); } catch (e) {}
+  }
 
   var history = []; // [{role, content}]
 
@@ -139,63 +212,87 @@
   }
   function firstName(s) { return s ? s.split(/\s+/)[0] : ""; }
 
+  function enabledFields() {
+    return LEAD_FIELDS.filter(function (f) { return f.enabled; });
+  }
+  function currentField() {
+    var arr = enabledFields();
+    return stepIdx >= 0 && stepIdx < arr.length ? arr[stepIdx] : null;
+  }
   function setInputAttrs() {
+    var f = currentField();
+    if (!f) {
+      inputEl.placeholder = "Type your message…";
+      inputEl.type = "text"; inputEl.autocomplete = "off"; return;
+    }
     inputEl.placeholder =
-      PHASE === "ask_name" ? "Type your name…" :
-      PHASE === "ask_email" ? "you@example.com" :
-      PHASE === "ask_phone" ? "+1 555 0100 or 'skip'" :
-      "Type your message…";
-    inputEl.type =
-      PHASE === "ask_email" ? "email" :
-      PHASE === "ask_phone" ? "tel" : "text";
-    inputEl.autocomplete =
-      PHASE === "ask_name" ? "name" :
-      PHASE === "ask_email" ? "email" :
-      PHASE === "ask_phone" ? "tel" : "off";
+      f.key === "name" ? "Type your name…" :
+      f.key === "email" ? "you@example.com" :
+      f.key === "phone" ? "+1 555 0100" :
+      ("Type your " + (f.label || f.key).toLowerCase() + (f.required ? "" : " (or 'skip')"));
+    inputEl.type = f.key === "email" ? "email" : f.key === "phone" ? "tel" : "text";
+    inputEl.autocomplete = f.key === "name" ? "name" : f.key === "email" ? "email" : f.key === "phone" ? "tel" : "off";
   }
 
   function addMsg(text, who) {
+    var row = document.createElement("div");
+    row.className = "bb-row " + (who === "user" ? "user" : "bot");
+    if (who !== "user" && APPEARANCE.bot_avatar_url) {
+      var av = document.createElement("img");
+      av.className = "bb-avatar"; av.src = APPEARANCE.bot_avatar_url; av.alt = "";
+      row.appendChild(av);
+    }
     var d = document.createElement("div");
     d.className = "bb-msg " + (who === "user" ? "bb-user" : "bb-bot");
     d.textContent = text;
-    msgsEl.appendChild(d);
+    row.appendChild(d);
+    msgsEl.appendChild(row);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     history.push({ role: who === "user" ? "user" : "assistant", content: text });
     if (history.length > 30) history = history.slice(-30);
     return d;
   }
   function addTyping() {
+    var row = document.createElement("div");
+    row.className = "bb-row bot";
     var d = document.createElement("div");
     d.className = "bb-msg bb-bot";
     d.innerHTML = '<div class="bb-typing"><span></span><span></span><span></span></div>';
-    msgsEl.appendChild(d);
+    row.appendChild(d);
+    msgsEl.appendChild(row);
     msgsEl.scrollTop = msgsEl.scrollHeight;
-    return d;
+    return row;
   }
 
   function saveLead(unanswered, needsFollowup) {
-    if (!visitor.name || !visitor.email) return Promise.resolve();
+    if (!collected.email) return Promise.resolve();
+    var extras = {};
+    Object.keys(collected).forEach(function (k) {
+      if (k !== "name" && k !== "email" && k !== "phone") extras[k] = collected[k];
+    });
     return fetch(SUPABASE_URL + "/functions/v1/lead", {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
       body: JSON.stringify({
         chatbot_id: BOT_ID,
-        name: visitor.name,
-        email: visitor.email,
-        phone: visitor.phone || null,
+        name: collected.name || "Visitor",
+        email: collected.email,
+        phone: collected.phone || null,
+        extras: extras,
         unanswered_question: unanswered || null,
         needs_followup: !!needsFollowup,
       }),
     })
-      .then(function (r) {
-        if (r.ok) { visitor.leadSaved = true; persist(); }
-      })
+      .then(function (r) { if (r.ok) { visitor.leadSaved = true; persist(); } })
       .catch(function () {});
   }
 
   function greetingText() {
-    return "Hi there! 👋 Welcome" + (BUSINESS_NAME ? " to " + BUSINESS_NAME : "") +
-      "!\n\nBefore we start, I'd love to know who I'm talking to.\n\nWhat's your name?";
+    var head = "Hi there! 👋 Welcome" + (BUSINESS_NAME ? " to " + BUSINESS_NAME : "") + "!";
+    var arr = enabledFields();
+    if (arr.length === 0) return head + "\n\nHow can I help you today?";
+    var first = arr[0];
+    return head + "\n\n" + (FIELD_PROMPTS[first.key] || FIELD_PROMPTS.custom)("");
   }
 
   var booted = false;
@@ -208,18 +305,32 @@
         if (cfg) {
           if (cfg.appearance) {
             APPEARANCE = Object.assign(APPEARANCE, cfg.appearance);
-            applyAppearance();
           }
+          if (cfg.lead_fields && cfg.lead_fields.length) LEAD_FIELDS = cfg.lead_fields;
+          if (cfg.plan) PLAN = cfg.plan;
           BOT_NAME = cfg.name || "";
           BUSINESS_NAME = cfg.business_name || cfg.name || "";
           var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name || "Chat";
           titleEl.textContent = headerText;
+          var logoEl = document.getElementById("bb-header-logo");
+          if (logoEl && APPEARANCE.header_logo_url) {
+            logoEl.src = APPEARANCE.header_logo_url;
+            logoEl.style.display = "block";
+          }
+          applyAppearance();
         }
-        if (PHASE === "chat" && visitor.name) {
-          addMsg("Welcome back, " + firstName(visitor.name) + "! 👋 How can I help you today?", "bot");
+        // Resume if we already have everything required
+        var allRequiredOk = enabledFields().every(function (f) {
+          if (!f.required) return true;
+          var key = f.key === "custom" ? (f.custom_id || f.label) : f.key;
+          return !!collected[key];
+        });
+        if (allRequiredOk && collected.email) {
+          stepIdx = -1;
+          addMsg("Welcome back" + (collected.name ? ", " + firstName(collected.name) : "") + "! 👋 How can I help you today?", "bot");
         } else {
+          stepIdx = enabledFields().length === 0 ? -1 : 0;
           addMsg(greetingText(), "bot");
-          PHASE = "ask_name";
         }
         setInputAttrs();
       })
@@ -245,44 +356,47 @@
   bubble.addEventListener("click", open);
   win.querySelector("#bb-close").addEventListener("click", close);
 
-  function handleIntake(text) {
-    if (PHASE === "ask_name") {
-      var n = cleanName(text);
-      if (!n || n.length < 2) {
-        addMsg("Could you share your name so I know what to call you? 😊", "bot");
-        return;
-      }
-      visitor.name = n; persist();
-      addMsg("Nice to meet you " + firstName(n) + "!\n\nWhat's your email address?", "bot");
-      PHASE = "ask_email";
-      setInputAttrs();
-      return;
-    }
-    if (PHASE === "ask_email") {
-      var e = text.trim().toLowerCase();
-      if (!EMAIL_RE.test(e)) {
-        addMsg("Hmm, that doesn't look like a valid email. Could you double-check it?", "bot");
-        return;
-      }
-      visitor.email = e; persist();
-      addMsg("And your phone number? (optional — just type *skip* if you'd rather not)", "bot");
-      PHASE = "ask_phone";
-      setInputAttrs();
-      return;
-    }
-    if (PHASE === "ask_phone") {
-      var raw = text.trim();
-      var phoneClean = /^skip$|^no$|^n\/a$/i.test(raw) ? "" : raw;
-      visitor.phone = phoneClean; persist();
+  function askNext() {
+    var arr = enabledFields();
+    if (stepIdx >= arr.length) {
       sendBtn.disabled = true;
       saveLead().finally(function () {
-        addMsg("Perfect! How can I help you today, " + firstName(visitor.name) + "? 😊", "bot");
-        PHASE = "chat";
+        addMsg("Perfect! How can I help you today" + (collected.name ? ", " + firstName(collected.name) : "") + "? 😊", "bot");
+        stepIdx = -1;
         setInputAttrs();
         sendBtn.disabled = false;
         inputEl.focus();
       });
+      return;
     }
+    var f = arr[stepIdx];
+    var fn = FIELD_PROMPTS[f.key] || FIELD_PROMPTS.custom;
+    addMsg(fn(firstName(collected.name || "")), "bot");
+    setInputAttrs();
+  }
+
+  function handleIntake(text) {
+    var f = currentField(); if (!f) return;
+    var val = text.trim();
+    var isSkip = /^(skip|no|n\/a)$/i.test(val);
+    if (!val || (isSkip && f.required)) {
+      addMsg("That's required to continue — could you share your " + f.label.toLowerCase() + "?", "bot");
+      return;
+    }
+    if (f.key === "name") {
+      var n = cleanName(val);
+      if (n.length < 2) { addMsg("Could you share your name so I know what to call you? 😊", "bot"); return; }
+      collected.name = n; persist(); stepIdx++; askNext(); return;
+    }
+    if (f.key === "email") {
+      var e = val.toLowerCase();
+      if (!EMAIL_RE.test(e)) { addMsg("Hmm, that doesn't look like a valid email. Could you double-check it?", "bot"); return; }
+      collected.email = e; persist(); stepIdx++; askNext(); return;
+    }
+    var key = f.key === "custom" ? (f.custom_id || f.label) : f.key;
+    collected[key] = isSkip && !f.required ? "" : val.slice(0, 200);
+    persist();
+    stepIdx++; askNext();
   }
 
   function handleChat(q) {
@@ -335,7 +449,7 @@
     if (!q || sendBtn.disabled) return;
     addMsg(q, "user");
     inputEl.value = "";
-    if (PHASE === "chat") handleChat(q);
+    if (stepIdx === -1) handleChat(q);
     else handleIntake(q);
   });
 })();

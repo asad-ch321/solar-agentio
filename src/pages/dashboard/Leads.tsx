@@ -29,6 +29,7 @@ type Lead = {
   name: string;
   email: string;
   phone: string | null;
+  extras: Record<string, string> | null;
   created_at: string;
   unanswered_question: string | null;
   needs_followup: boolean;
@@ -51,7 +52,7 @@ const Leads = () => {
         supabase.from("chatbots").select("id,name").order("created_at", { ascending: false }),
         supabase
           .from("leads")
-          .select("id,chatbot_id,name,email,phone,created_at,unanswered_question,needs_followup,status")
+          .select("id,chatbot_id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status")
           .order("created_at", { ascending: false }),
       ]);
       setBots((botData as Bot[]) ?? []);
@@ -76,11 +77,29 @@ const Leads = () => {
       toast.error("No leads to export");
       return;
     }
-    const header = ["Name", "Email", "Phone", "Chatbot", "Needs Follow Up", "Question", "Status", "Date"];
+    // Build the union of extra-field keys present across the filtered leads
+    // so the CSV stays compact yet captures every collected field.
+    const extraKeys = new Set<string>();
+    filtered.forEach((l) => {
+      if (l.extras) Object.keys(l.extras).forEach((k) => extraKeys.add(k));
+    });
+    const extras = Array.from(extraKeys);
+    const header = [
+      "Name",
+      "Email",
+      "Phone",
+      ...extras.map((k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())),
+      "Chatbot",
+      "Needs Follow Up",
+      "Question",
+      "Status",
+      "Date",
+    ];
     const rows = filtered.map((l) => [
       l.name,
       l.email,
       l.phone ?? "",
+      ...extras.map((k) => (l.extras && l.extras[k]) ?? ""),
       botName.get(l.chatbot_id) ?? "—",
       l.needs_followup ? "Yes" : "No",
       l.unanswered_question ?? "",
@@ -160,6 +179,7 @@ const Leads = () => {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
+                  <TableHead>Extra info</TableHead>
                   <TableHead>Chatbot</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Date</TableHead>
@@ -187,6 +207,22 @@ const Leads = () => {
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {l.phone ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {l.extras && Object.keys(l.extras).length > 0 ? (
+                        <div className="space-y-0.5 text-xs">
+                          {Object.entries(l.extras).slice(0, 3).map(([k, v]) => (
+                            <div key={k}>
+                              <span className="font-medium">
+                                {k.replace(/_/g, " ")}:
+                              </span>{" "}
+                              {v}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {botName.get(l.chatbot_id) ?? "—"}

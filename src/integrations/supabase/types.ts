@@ -23,6 +23,7 @@ export type Database = {
           id: string
           is_active: boolean
           last_crawled_at: string | null
+          lead_fields: Json
           name: string
           source_url: string | null
           updated_at: string
@@ -37,6 +38,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_crawled_at?: string | null
+          lead_fields?: Json
           name: string
           source_url?: string | null
           updated_at?: string
@@ -51,6 +53,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_crawled_at?: string | null
+          lead_fields?: Json
           name?: string
           source_url?: string | null
           updated_at?: string
@@ -64,6 +67,7 @@ export type Database = {
           chatbot_id: string
           created_at: string
           email: string
+          extras: Json
           id: string
           name: string
           needs_followup: boolean
@@ -75,6 +79,7 @@ export type Database = {
           chatbot_id: string
           created_at?: string
           email: string
+          extras?: Json
           id?: string
           name: string
           needs_followup?: boolean
@@ -86,6 +91,7 @@ export type Database = {
           chatbot_id?: string
           created_at?: string
           email?: string
+          extras?: Json
           id?: string
           name?: string
           needs_followup?: boolean
