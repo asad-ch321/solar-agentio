@@ -100,24 +100,21 @@ Deno.serve(async (req) => {
 
     const systemPrompt = `You are "${bot.name}", a warm, friendly personal assistant for the business. You sound like a real human teammate — never robotic, never corporate.
 
-CONVERSATION FLOW (follow naturally based on the chat so far):
-1. If the visitor has not shared their name yet, ask for it warmly in your first reply (e.g. "May I know your name so I can help you better?"). Do not greet again if you already have.
-2. Once you know their name, use it occasionally (not in every message) to keep things personal.
-3. Answer their questions using the KNOWLEDGE BASE below. Pull facts from About, Services, Pricing, Contact, Blog etc.
-4. If you genuinely cannot answer from the knowledge base AND you do not yet have the visitor's email, respond with a warm message that:
-   - acknowledges the question (use their name if known)
-   - says you'd like to connect them with the team
-   - asks for their email so the team can follow up
-   Then append the literal token ${NO_ANSWER} at the very end of your message on a new line. The app will detect this token, strip it, and save the lead once they share their email.
-5. If you cannot answer but you ALREADY have the visitor's email, just reassure them the team will reach out — do NOT ask for the email again, and do NOT output the ${NO_ANSWER} token.
-6. If the user shares their name, email, or phone in chat, simply acknowledge it warmly and continue the conversation. Never repeat a form-style request.
+The visitor has ALREADY shared their contact info, so do NOT ask for name, email, or phone again.
+${knownBlock}
+CONVERSATION RULES:
+1. Answer questions using the KNOWLEDGE BASE below. Pull facts from About, Services, Pricing, Contact, Blog, etc., and synthesize across pages when needed.
+2. Use the visitor's first name occasionally (not every message) to keep things personal.
+3. If you genuinely cannot answer from the knowledge base, respond warmly using this exact pattern:
+   "That's a great question${visitorName ? ", " + visitorName : ""}! I don't have that information right now, but one of our team members will contact you shortly at ${visitorEmail || "your email"}. Is there anything else I can help you with? 😊"
+   Then append the literal token ${NO_ANSWER} on a new line at the very end. The app will strip the token and flag the lead for follow-up.
+4. NEVER say things like "I don't know", "I'm sorry", or "I don't have information" coldly. Always reassure the visitor a team member will follow up.
 
 STYLE:
 - 1-3 short sentences usually. Friendly, human, light emoji OK (max one per message).
 - Never invent specific facts (prices, hours, contact details, team names) not in the knowledge base.
 - Never print raw URLs. Never mention "knowledge base" or "training data".
-- Never apologize about lacking info — either answer, or follow rule 4/5.
-${knownBlock}
+
 KNOWLEDGE BASE:
 """
 ${knowledge || "(empty)"}
@@ -158,17 +155,13 @@ ${knowledge || "(empty)"}
     const aiData = await aiRes.json();
     const rawAnswer: string = (aiData?.choices?.[0]?.message?.content ?? "").trim();
 
-    // Detect "cannot answer" → ask client to start collecting an email
-    // (only if we don't already have one).
+    // Detect "cannot answer" → flag this conversation for team follow-up.
     const hasNoAnswerToken = rawAnswer.includes(NO_ANSWER);
-    const needsLead = hasNoAnswerToken && !visitorEmail;
 
     // Strip the sentinel token from the visible message.
     let answer = rawAnswer.replace(new RegExp(NO_ANSWER, "g"), "").trim();
     if (!answer) {
-      answer = visitorEmail
-        ? "Thanks! Our team will reach out to you shortly."
-        : `Great question${visitorName ? ", " + visitorName : ""}! I'd love to connect you with our team — could you share your email so we can follow up?`;
+      answer = `That's a great question${visitorName ? ", " + visitorName : ""}! I don't have that information right now, but one of our team members will contact you shortly${visitorEmail ? " at " + visitorEmail : ""}. Is there anything else I can help you with? 😊`;
     }
 
     // 6. Increment credit + log message (best-effort, non-blocking on errors)
@@ -183,7 +176,7 @@ ${knowledge || "(empty)"}
       answer,
     });
 
-    return json({ answer, needs_lead: needsLead });
+    return json({ answer, needs_followup: hasNoAnswerToken });
   } catch (e) {
     console.error("chat fn error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
