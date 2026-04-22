@@ -376,86 +376,22 @@ const ChatbotDetail = () => {
               chatbotId={bot.id}
               welcome={bot.welcome_message}
               businessName={profile?.business_name ?? bot.name}
+              leadFields={bot.lead_fields}
+              appearance={bot.appearance}
+              isPro={isProPlan(profile?.plan)}
             />
           </TabsContent>
 
-          <TabsContent value="appearance" className="mt-6 space-y-6 rounded-xl border border-border bg-card p-6">
-            <div>
-              <h3 className="font-display text-lg font-semibold">Widget appearance</h3>
-              <p className="text-sm text-muted-foreground">
-                Customize how the embedded chat looks on your website.
-              </p>
-            </div>
-            <div className="grid gap-6 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Primary color</Label>
-                <div className="flex items-center gap-3">
-                  <Input
-                    type="color"
-                    value={bot.appearance.primary_color}
-                    onChange={(e) => updateAppearance({ primary_color: e.target.value })}
-                    className="h-10 w-16 cursor-pointer p-1"
-                  />
-                  <Input
-                    value={bot.appearance.primary_color}
-                    onChange={(e) => updateAppearance({ primary_color: e.target.value })}
-                    placeholder="#1a3a8f"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Theme</Label>
-                <Select
-                  value={bot.appearance.theme}
-                  onValueChange={(v) => updateAppearance({ theme: v as Appearance["theme"] })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="light">Light</SelectItem>
-                    <SelectItem value="dark">Dark</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Position</Label>
-                <Select
-                  value={bot.appearance.position}
-                  onValueChange={(v) => updateAppearance({ position: v as Appearance["position"] })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bottom-right">Bottom right</SelectItem>
-                    <SelectItem value="bottom-left">Bottom left</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Header text</Label>
-                <Input
-                  value={bot.appearance.header_text}
-                  onChange={(e) => updateAppearance({ header_text: e.target.value })}
-                  placeholder={bot.name}
-                  maxLength={60}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Shown at the top of the widget. Defaults to chatbot name when empty.
-                </p>
-              </div>
-            </div>
-            <div
-              className="rounded-lg border border-border p-4"
-              style={{
-                background: bot.appearance.theme === "dark" ? "#0f172a" : "#f8fafc",
-              }}
-            >
-              <div
-                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"
-                style={{ background: bot.appearance.primary_color }}
-              >
-                {bot.appearance.header_text || bot.name}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">Live color preview</p>
-            </div>
+          <TabsContent value="appearance" className="mt-6 space-y-6">
+            <AppearanceEditor
+              appearance={bot.appearance}
+              onChange={updateAppearance}
+              isPro={isProPlan(profile?.plan)}
+              userId={bot.user_id}
+              chatbotId={bot.id}
+              botName={bot.name}
+              welcome={bot.welcome_message}
+            />
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
