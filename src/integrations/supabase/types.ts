@@ -139,17 +139,20 @@ export type Database = {
         Row: {
           business_name: string | null
           business_type: string | null
+          country: string | null
           created_at: string
           credits_used: number
           email: string
           full_name: string | null
           heard_from: string | null
           id: string
+          job_title: string | null
           location: string | null
           onboarded_at: string | null
           onboarding_completed: boolean
           phone: string | null
           plan: string
+          team_size: string | null
           trial_start_date: string | null
           updated_at: string
           website_url: string | null
@@ -157,17 +160,20 @@ export type Database = {
         Insert: {
           business_name?: string | null
           business_type?: string | null
+          country?: string | null
           created_at?: string
           credits_used?: number
           email: string
           full_name?: string | null
           heard_from?: string | null
           id: string
+          job_title?: string | null
           location?: string | null
           onboarded_at?: string | null
           onboarding_completed?: boolean
           phone?: string | null
           plan?: string
+          team_size?: string | null
           trial_start_date?: string | null
           updated_at?: string
           website_url?: string | null
@@ -175,17 +181,20 @@ export type Database = {
         Update: {
           business_name?: string | null
           business_type?: string | null
+          country?: string | null
           created_at?: string
           credits_used?: number
           email?: string
           full_name?: string | null
           heard_from?: string | null
           id?: string
+          job_title?: string | null
           location?: string | null
           onboarded_at?: string | null
           onboarding_completed?: boolean
           phone?: string | null
           plan?: string
+          team_size?: string | null
           trial_start_date?: string | null
           updated_at?: string
           website_url?: string | null
