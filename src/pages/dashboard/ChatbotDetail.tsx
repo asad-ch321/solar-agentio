@@ -37,6 +37,7 @@ import { CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw,
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
+import { useProfile } from "@/hooks/useProfile";
 
 type Appearance = {
   primary_color: string;
