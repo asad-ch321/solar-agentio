@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       chatbots: {
         Row: {
+          appearance: Json
           created_at: string
           faq_data: string
           id: string
@@ -26,6 +27,7 @@ export type Database = {
           welcome_message: string
         }
         Insert: {
+          appearance?: Json
           created_at?: string
           faq_data?: string
           id?: string
@@ -36,6 +38,7 @@ export type Database = {
           welcome_message?: string
         }
         Update: {
+          appearance?: Json
           created_at?: string
           faq_data?: string
           id?: string
@@ -54,6 +57,7 @@ export type Database = {
           email: string
           id: string
           name: string
+          phone: string | null
         }
         Insert: {
           chatbot_id: string
@@ -61,6 +65,7 @@ export type Database = {
           email: string
           id?: string
           name: string
+          phone?: string | null
         }
         Update: {
           chatbot_id?: string
@@ -68,6 +73,7 @@ export type Database = {
           email?: string
           id?: string
           name?: string
+          phone?: string | null
         }
         Relationships: [
           {

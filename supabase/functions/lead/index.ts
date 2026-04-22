@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { chatbot_id, name, email } = await req.json().catch(() => ({}));
+    const { chatbot_id, name, email, phone } = await req.json().catch(() => ({}));
 
     if (!chatbot_id || typeof chatbot_id !== "string") {
       return json({ error: "chatbot_id is required" }, 400);
@@ -28,6 +28,13 @@ Deno.serve(async (req) => {
     }
     if (!email || typeof email !== "string" || !EMAIL_RE.test(email) || email.length > 255) {
       return json({ error: "Valid email is required" }, 400);
+    }
+    let phoneClean: string | null = null;
+    if (phone !== undefined && phone !== null && phone !== "") {
+      if (typeof phone !== "string" || phone.length > 30) {
+        return json({ error: "Invalid phone (max 30 chars)" }, 400);
+      }
+      phoneClean = phone.trim();
     }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -48,6 +55,7 @@ Deno.serve(async (req) => {
       chatbot_id,
       name: name.trim(),
       email: email.trim().toLowerCase(),
+      phone: phoneClean,
     });
 
     if (insErr) {

@@ -1,0 +1,151 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Loader2, Save, Trash2, KeyRound } from "lucide-react";
+import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useProfile } from "@/hooks/useProfile";
+
+const Settings = () => {
+  const { user, signOut } = useAuth();
+  const { profile, creditLimit } = useProfile();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  useEffect(() => {
+    if (user?.email) setEmail(user.email);
+  }, [user]);
+
+  const updateEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || email === user?.email) return;
+    setSavingEmail(true);
+    const { error } = await supabase.auth.updateUser({ email });
+    setSavingEmail(false);
+    if (error) toast.error(error.message);
+    else toast.success("Confirmation sent to your new email address.");
+  };
+
+  const updatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
+    setSavingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setSavingPassword(false);
+    if (error) toast.error(error.message);
+    else {
+      setNewPassword("");
+      toast.success("Password updated.");
+    }
+  };
+
+  const deleteAccount = async () => {
+    const ok = confirm(
+      "Permanently delete your account, chatbots, leads, and messages? This cannot be undone."
+    );
+    if (!ok) return;
+    if (!user) return;
+    // Cascade: chatbots are owned by user_id; deleting them removes their leads/messages via FKs.
+    const { error: delBots } = await supabase.from("chatbots").delete().eq("user_id", user.id);
+    if (delBots) {
+      toast.error(delBots.message);
+      return;
+    }
+    await supabase.from("profiles").delete().eq("id", user.id);
+    await signOut();
+    toast.success("Account data deleted. Sorry to see you go.");
+    navigate("/");
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div>
+          <h1 className="font-display text-3xl font-bold">Settings</h1>
+          <p className="text-muted-foreground">Manage your profile, security, and account.</p>
+        </div>
+
+        <form
+          onSubmit={updateEmail}
+          className="space-y-4 rounded-xl border border-border bg-card p-6"
+        >
+          <div>
+            <h3 className="font-display text-lg font-semibold">Profile</h3>
+            <p className="text-sm text-muted-foreground">Update your email address.</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={savingEmail || email === user?.email}>
+              {savingEmail ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              Save email
+            </Button>
+          </div>
+        </form>
+
+        <form
+          onSubmit={updatePassword}
+          className="space-y-4 rounded-xl border border-border bg-card p-6"
+        >
+          <div>
+            <h3 className="font-display text-lg font-semibold">Change password</h3>
+            <p className="text-sm text-muted-foreground">Use at least 6 characters.</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pw">New password</Label>
+            <Input
+              id="pw"
+              type="password"
+              minLength={6}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="••••••••"
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={savingPassword || !newPassword}>
+              {savingPassword ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+              Update password
+            </Button>
+          </div>
+        </form>
+
+        <div className="rounded-xl border border-border bg-card p-6">
+          <h3 className="font-display text-lg font-semibold">Current plan</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            You are on the{" "}
+            <span className="font-semibold capitalize text-foreground">{profile?.plan ?? "free"}</span>{" "}
+            plan ({creditLimit.toLocaleString()} credits / month).
+          </p>
+          <Button asChild variant="outline" className="mt-4">
+            <a href="/dashboard/billing">Manage billing</a>
+          </Button>
+        </div>
+
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6">
+          <h3 className="font-display text-lg font-semibold text-destructive">Danger zone</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Permanently delete your account and all of your data.
+          </p>
+          <Button variant="destructive" className="mt-4" onClick={deleteAccount}>
+            <Trash2 className="mr-2 h-4 w-4" /> Delete account
+          </Button>
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default Settings;
