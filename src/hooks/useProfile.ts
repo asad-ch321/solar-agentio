@@ -9,6 +9,9 @@ export type Profile = {
   credits_used: number;
   trial_start_date: string | null;
   created_at: string;
+  full_name: string | null;
+  phone: string | null;
+  location: string | null;
 };
 
 export const useProfile = () => {

@@ -18,10 +18,43 @@ const Settings = () => {
   const [savingEmail, setSavingEmail] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [location, setLocation] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
     if (user?.email) setEmail(user.email);
   }, [user]);
+
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.full_name ?? "");
+      setPhone(profile.phone ?? "");
+      setLocation(profile.location ?? "");
+    }
+  }, [profile]);
+
+  const updateProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    if (fullName.length > 100 || phone.length > 30 || location.length > 100) {
+      toast.error("Please keep fields within reasonable lengths.");
+      return;
+    }
+    setSavingProfile(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: fullName.trim() || null,
+        phone: phone.trim() || null,
+        location: location.trim() || null,
+      })
+      .eq("id", user.id);
+    setSavingProfile(false);
+    if (error) toast.error(error.message);
+    else toast.success("Profile updated.");
+  };
 
   const updateEmail = async (e: React.FormEvent) => {
     e.preventDefault();
