@@ -219,7 +219,14 @@
     })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (cfg) {
-        if (cfg && cfg.name) titleEl.textContent = cfg.name;
+        if (cfg) {
+          if (cfg.appearance) {
+            APPEARANCE = Object.assign(APPEARANCE, cfg.appearance);
+            applyAppearance();
+          }
+          var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name || "Chat";
+          titleEl.textContent = headerText;
+        }
         addMsg(cfg && cfg.welcome_message ? cfg.welcome_message : "Hi! How can I help?", "bot");
       })
       .catch(function () {
@@ -237,7 +244,15 @@
         headers: AUTH_HEADERS,
       })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (cfg) { if (cfg && cfg.name) titleEl.textContent = cfg.name; })
+        .then(function (cfg) {
+          if (!cfg) return;
+          if (cfg.appearance) {
+            APPEARANCE = Object.assign(APPEARANCE, cfg.appearance);
+            applyAppearance();
+          }
+          var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name;
+          if (headerText) titleEl.textContent = headerText;
+        })
         .catch(function () {});
 
       if (leadCaptured) {
