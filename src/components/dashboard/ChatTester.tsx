@@ -3,9 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Send, Bot, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  Appearance,
+  BUBBLE_PX,
+  DEFAULT_APPEARANCE,
+  DEFAULT_LEAD_FIELDS,
+  FIELD_PROMPTS,
+  FONT_STACKS,
+  LeadField,
+} from "@/lib/chatbot-config";
 
 type Msg = { role: "user" | "assistant"; content: string };
-type Phase = "ask_name" | "ask_email" | "ask_phone" | "chat";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
@@ -24,36 +32,48 @@ export const ChatTester = ({
   chatbotId,
   welcome,
   businessName,
+  leadFields = DEFAULT_LEAD_FIELDS,
+  appearance = DEFAULT_APPEARANCE,
+  isPro = false,
 }: {
   chatbotId: string;
   welcome: string;
   businessName?: string;
+  leadFields?: LeadField[];
+  appearance?: Appearance;
+  isPro?: boolean;
 }) => {
+  // The list of field-asking steps, in order, only enabled ones.
+  const intakeFields = useMemo(
+    () => leadFields.filter((f) => f.enabled),
+    [leadFields],
+  );
+
   const greeting = useMemo(() => {
     const biz = (businessName || "").trim();
-    return `Hi there! 👋 Welcome${biz ? ` to ${biz}` : ""}!\n\nBefore we start, I'd love to know who I'm talking to.\n\nWhat's your name?`;
-  }, [businessName]);
+    const head = `Hi there! 👋 Welcome${biz ? ` to ${biz}` : ""}!`;
+    if (intakeFields.length === 0) {
+      return `${head}\n\n${welcome || "How can I help you today?"}`;
+    }
+    const first = intakeFields[0];
+    return `${head}\n\n${FIELD_PROMPTS[first.key]("")}`;
+  }, [businessName, intakeFields, welcome]);
 
   const [messages, setMessages] = useState<Msg[]>([{ role: "assistant", content: greeting }]);
-  const [phase, setPhase] = useState<Phase>("ask_name");
+  // -1 = chatting; otherwise = which field index we're collecting
+  const [stepIdx, setStepIdx] = useState<number>(intakeFields.length === 0 ? -1 : 0);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [leadId, setLeadId] = useState<string>("");
   const [savingLead, setSavingLead] = useState(false);
+  const [collected, setCollected] = useState<Record<string, string>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Reset whenever the bot or its welcome/business changes
+  // Reset whenever the bot/intake config changes
   useEffect(() => {
     setMessages([{ role: "assistant", content: greeting }]);
-    setPhase("ask_name");
-    setName("");
-    setEmail("");
-    setPhone("");
-    setLeadId("");
-  }, [chatbotId, greeting]);
+    setStepIdx(intakeFields.length === 0 ? -1 : 0);
+    setCollected({});
+  }, [chatbotId, greeting, intakeFields.length]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -62,64 +82,85 @@ export const ChatTester = ({
   const pushAssistant = (content: string) =>
     setMessages((m) => [...m, { role: "assistant", content }]);
 
-  const saveLead = async (opts: {
-    n: string;
-    e: string;
-    p: string;
-    unanswered?: string;
-    needsFollowup?: boolean;
-  }) => {
+  const saveLead = async (
+    data: Record<string, string>,
+    opts: { unanswered?: string; needsFollowup?: boolean } = {},
+  ) => {
+    if (!data.email) return;
     setSavingLead(true);
     try {
-      const { error } = await supabase.functions.invoke("lead", {
+      const { name, email, phone, ...rest } = data;
+      await supabase.functions.invoke("lead", {
         body: {
           chatbot_id: chatbotId,
-          name: opts.n,
-          email: opts.e,
-          phone: opts.p || null,
+          name: name || "Visitor",
+          email,
+          phone: phone || null,
+          extras: rest,
           unanswered_question: opts.unanswered || null,
           needs_followup: !!opts.needsFollowup,
         },
       });
-      if (!error) setLeadId("saved");
     } finally {
       setSavingLead(false);
     }
   };
 
-  const handleIntake = async (raw: string) => {
-    if (phase === "ask_name") {
-      const n = cleanName(raw);
-      if (!n || n.length < 2) {
+  const askNext = (idx: number, data: Record<string, string>) => {
+    if (idx >= intakeFields.length) {
+      void saveLead(data);
+      pushAssistant(
+        `Perfect! ${welcome || "How can I help you today?"}${data.name ? ` 😊` : ""}`,
+      );
+      setStepIdx(-1);
+      return;
+    }
+    const f = intakeFields[idx];
+    pushAssistant(FIELD_PROMPTS[f.key](firstName(data.name || "")));
+    setStepIdx(idx);
+  };
+
+  const handleIntake = (raw: string) => {
+    const f = intakeFields[stepIdx];
+    if (!f) return;
+    const value = raw.trim();
+    const isSkip = /^(skip|no|n\/a)$/i.test(value);
+
+    if (!value || (isSkip && f.required)) {
+      pushAssistant(`That's required to continue — could you share your ${f.label.toLowerCase()}?`);
+      return;
+    }
+
+    if (f.key === "name") {
+      const n = cleanName(value);
+      if (n.length < 2) {
         pushAssistant("Could you share your name so I know what to call you? 😊");
         return;
       }
-      setName(n);
-      pushAssistant(`Nice to meet you ${firstName(n)}!\n\nWhat's your email address?`);
-      setPhase("ask_email");
+      const next = { ...collected, name: n };
+      setCollected(next);
+      askNext(stepIdx + 1, next);
       return;
     }
-    if (phase === "ask_email") {
-      const e = raw.trim().toLowerCase();
+    if (f.key === "email") {
+      const e = value.toLowerCase();
       if (!EMAIL_RE.test(e)) {
         pushAssistant("Hmm, that doesn't look like a valid email. Could you double-check it?");
         return;
       }
-      setEmail(e);
-      pushAssistant("And your phone number? (optional — just type *skip* if you'd rather not)");
-      setPhase("ask_phone");
+      const next = { ...collected, email: e };
+      setCollected(next);
+      askNext(stepIdx + 1, next);
       return;
     }
-    if (phase === "ask_phone") {
-      const p = raw.trim();
-      const phoneClean = /^skip$|^no$|^n\/a$/i.test(p) ? "" : p;
-      setPhone(phoneClean);
-      // Save the lead immediately
-      await saveLead({ n: name, e: email, p: phoneClean });
-      pushAssistant(`Perfect! How can I help you today, ${firstName(name)}? 😊`);
-      setPhase("chat");
-      return;
-    }
+
+    // Optional/skippable fields
+    const stored = isSkip && !f.required ? "" : value.slice(0, 200);
+    const storeKey =
+      f.key === "custom" ? f.custom_id || `custom_${stepIdx}` : f.key;
+    const next = { ...collected, [storeKey]: stored };
+    setCollected(next);
+    askNext(stepIdx + 1, next);
   };
 
   const handleChat = async (q: string) => {
@@ -132,7 +173,7 @@ export const ChatTester = ({
           chatbot_id: chatbotId,
           question: q,
           history: messages.map((m) => ({ role: m.role, content: m.content })),
-          visitor: { name, email },
+          visitor: { name: collected.name || "", email: collected.email || "" },
         }),
       });
       const body = await res.json();
@@ -148,8 +189,7 @@ export const ChatTester = ({
       pushAssistant(text);
 
       if (needsFollowup) {
-        // Flag the existing lead row for follow-up with the unanswered question
-        void saveLead({ n: name, e: email, p: phone, unanswered: q, needsFollowup: true });
+        void saveLead(collected, { unanswered: q, needsFollowup: true });
       }
     } catch {
       pushAssistant("Network error.");
@@ -164,57 +204,100 @@ export const ChatTester = ({
     if (!q || loading || savingLead) return;
     setMessages((m) => [...m, { role: "user", content: q }]);
     setInput("");
-    if (phase === "chat") {
+    if (stepIdx === -1) {
       void handleChat(q);
     } else {
-      void handleIntake(q);
+      handleIntake(q);
     }
   };
 
+  // Visual styling driven by appearance settings
+  const dark = appearance.theme === "dark";
+  const winText = dark ? "#e2e8f0" : "#0f172a";
+  const fontStack = FONT_STACKS[appearance.font_family];
+  const showBranding = isPro ? appearance.show_branding : true;
+
+  const currentField = stepIdx >= 0 ? intakeFields[stepIdx] : null;
   const placeholder =
-    phase === "ask_name"
+    currentField?.key === "name"
       ? "Type your name…"
-      : phase === "ask_email"
+      : currentField?.key === "email"
         ? "you@example.com"
-        : phase === "ask_phone"
-          ? "+1 555 0100 or 'skip'"
-          : "Type your message…";
+        : currentField?.key === "phone"
+          ? "+1 555 0100"
+          : currentField
+            ? `Type your ${currentField.label.toLowerCase()}${!currentField.required ? " (or 'skip')" : ""}`
+            : "Type your message…";
 
   return (
-    <div className="flex h-[520px] flex-col rounded-xl border border-border bg-card">
-      <div className="border-b border-border bg-gradient-hero px-4 py-3 text-primary-foreground">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+    <div
+      className="flex h-[560px] flex-col rounded-xl border border-border"
+      style={{ background: dark ? "#0f172a" : "#ffffff", fontFamily: fontStack, color: winText }}
+    >
+      <div
+        className="flex items-center justify-between gap-2 px-4 py-3"
+        style={{ background: appearance.header_bg, color: appearance.header_text_color }}
+      >
+        <div className="flex items-center gap-2 overflow-hidden">
+          {appearance.header_logo_url ? (
+            <img
+              src={appearance.header_logo_url}
+              alt=""
+              className="h-7 w-7 flex-shrink-0 rounded-md bg-white/20 object-cover"
+            />
+          ) : (
             <Bot className="h-4 w-4" />
-            <span className="text-sm font-semibold">Live preview</span>
-          </div>
-          {name && (
-            <span className="text-xs opacity-80">
-              {name}
-              {email ? ` · ${email}` : ""}
-            </span>
           )}
+          <span className="truncate text-sm font-semibold">
+            {appearance.header_text || businessName || "Live preview"}
+          </span>
         </div>
+        {collected.name && (
+          <span className="text-xs opacity-80">{collected.name}</span>
+        )}
       </div>
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-secondary/30 p-4">
+      <div
+        ref={scrollRef}
+        className="flex-1 space-y-3 overflow-y-auto p-4"
+        style={{ background: appearance.chat_bg }}
+      >
         {messages.map((m, i) => (
           <div key={i} className={`flex gap-2 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             {m.role === "assistant" && (
-              <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <Bot className="h-3.5 w-3.5" />
-              </div>
+              appearance.bot_avatar_url ? (
+                <img
+                  src={appearance.bot_avatar_url}
+                  alt=""
+                  className="h-7 w-7 flex-shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <div
+                  className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full"
+                  style={{ background: appearance.bubble_color, color: "#fff" }}
+                >
+                  <Bot className="h-3.5 w-3.5" />
+                </div>
+              )
             )}
             <div
               className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
-                m.role === "user"
-                  ? "rounded-br-sm bg-primary text-primary-foreground"
-                  : "rounded-bl-sm border border-border bg-background"
+                m.role === "user" ? "rounded-br-sm" : "rounded-bl-sm border border-border"
               }`}
+              style={{
+                background:
+                  m.role === "user"
+                    ? appearance.user_bubble_color
+                    : appearance.bot_bubble_color,
+                color: m.role === "user" ? "#fff" : winText,
+              }}
             >
               {m.content}
             </div>
             {m.role === "user" && (
-              <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <div
+                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-white"
+                style={{ background: appearance.user_bubble_color }}
+              >
                 <User className="h-3.5 w-3.5" />
               </div>
             )}
@@ -222,7 +305,10 @@ export const ChatTester = ({
         ))}
         {(loading || savingLead) && (
           <div className="flex gap-2">
-            <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <div
+              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-white"
+              style={{ background: appearance.bubble_color }}
+            >
               <Bot className="h-3.5 w-3.5" />
             </div>
             <div className="rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2">
@@ -238,21 +324,28 @@ export const ChatTester = ({
           placeholder={placeholder}
           maxLength={1000}
           disabled={loading || savingLead}
-          type={phase === "ask_email" ? "email" : phase === "ask_phone" ? "tel" : "text"}
-          autoComplete={
-            phase === "ask_name"
-              ? "name"
-              : phase === "ask_email"
-                ? "email"
-                : phase === "ask_phone"
-                  ? "tel"
-                  : "off"
+          type={
+            currentField?.key === "email"
+              ? "email"
+              : currentField?.key === "phone"
+                ? "tel"
+                : "text"
           }
         />
-        <Button type="submit" size="icon" disabled={loading || savingLead || !input.trim()}>
+        <Button
+          type="submit"
+          size="icon"
+          disabled={loading || savingLead || !input.trim()}
+          style={{ background: appearance.bubble_color }}
+        >
           <Send className="h-4 w-4" />
         </Button>
       </form>
+      {showBranding && (
+        <div className="border-t border-border bg-background py-1.5 text-center text-[10px] text-muted-foreground">
+          Powered by <span className="font-semibold">CrawlBot AI</span>
+        </div>
+      )}
     </div>
   );
 };
