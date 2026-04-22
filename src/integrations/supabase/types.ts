@@ -147,6 +147,7 @@ export type Database = {
           id: string
           location: string | null
           onboarded_at: string | null
+          onboarding_completed: boolean
           phone: string | null
           plan: string
           trial_start_date: string | null
@@ -164,6 +165,7 @@ export type Database = {
           id: string
           location?: string | null
           onboarded_at?: string | null
+          onboarding_completed?: boolean
           phone?: string | null
           plan?: string
           trial_start_date?: string | null
@@ -181,6 +183,7 @@ export type Database = {
           id?: string
           location?: string | null
           onboarded_at?: string | null
+          onboarding_completed?: boolean
           phone?: string | null
           plan?: string
           trial_start_date?: string | null
