@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Loader2, Users, Trash2 } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -29,6 +30,9 @@ type Lead = {
   email: string;
   phone: string | null;
   created_at: string;
+  unanswered_question: string | null;
+  needs_followup: boolean;
+  status: string;
 };
 
 const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
@@ -47,7 +51,7 @@ const Leads = () => {
         supabase.from("chatbots").select("id,name").order("created_at", { ascending: false }),
         supabase
           .from("leads")
-          .select("id,chatbot_id,name,email,phone,created_at")
+          .select("id,chatbot_id,name,email,phone,created_at,unanswered_question,needs_followup,status")
           .order("created_at", { ascending: false }),
       ]);
       setBots((botData as Bot[]) ?? []);
@@ -72,12 +76,15 @@ const Leads = () => {
       toast.error("No leads to export");
       return;
     }
-    const header = ["Name", "Email", "Phone", "Chatbot", "Date"];
+    const header = ["Name", "Email", "Phone", "Chatbot", "Needs Follow Up", "Question", "Status", "Date"];
     const rows = filtered.map((l) => [
       l.name,
       l.email,
       l.phone ?? "",
       botName.get(l.chatbot_id) ?? "—",
+      l.needs_followup ? "Yes" : "No",
+      l.unanswered_question ?? "",
+      l.status,
       new Date(l.created_at).toISOString(),
     ]);
     const csv = [header, ...rows].map((r) => r.map(csvEscape).join(",")).join("\n");
@@ -154,6 +161,7 @@ const Leads = () => {
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Chatbot</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="w-12"></TableHead>
                 </TableRow>
@@ -161,7 +169,14 @@ const Leads = () => {
               <TableBody>
                 {filtered.map((l) => (
                   <TableRow key={l.id}>
-                    <TableCell className="font-medium">{l.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <div>{l.name}</div>
+                      {l.unanswered_question && (
+                        <div className="mt-1 max-w-xs text-xs text-muted-foreground">
+                          Asked: "{l.unanswered_question}"
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <a
                         href={`mailto:${l.email}`}
@@ -175,6 +190,13 @@ const Leads = () => {
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {botName.get(l.chatbot_id) ?? "—"}
+                    </TableCell>
+                    <TableCell>
+                      {l.needs_followup ? (
+                        <Badge variant="destructive">Needs follow up</Badge>
+                      ) : (
+                        <Badge variant="secondary">New</Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {new Date(l.created_at).toLocaleDateString()}

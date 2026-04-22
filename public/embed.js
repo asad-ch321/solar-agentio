@@ -146,6 +146,10 @@
   var leadCaptured = false;
   try { leadCaptured = localStorage.getItem(LEAD_KEY) === "1"; } catch (e) {}
 
+  // Track the last unanswered question so we can attach it to a follow-up lead.
+  var pendingUnanswered = "";
+  var followupMode = false;
+
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   function showChatUI() {
@@ -168,10 +172,15 @@
     if (!EMAIL_RE.test(email)) { leadErrEl.textContent = "Please enter a valid email."; return; }
     leadBtn.disabled = true;
     leadBtn.textContent = "Saving…";
+    var payload = { chatbot_id: BOT_ID, name: name, email: email, phone: phone || null };
+    if (followupMode && pendingUnanswered) {
+      payload.unanswered_question = pendingUnanswered;
+      payload.needs_followup = true;
+    }
     fetch(SUPABASE_URL + "/functions/v1/lead", {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
-      body: JSON.stringify({ chatbot_id: BOT_ID, name: name, email: email, phone: phone || null }),
+      body: JSON.stringify(payload),
     })
       .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
       .then(function (res) {
@@ -179,7 +188,13 @@
           try { localStorage.setItem(LEAD_KEY, "1"); } catch (e) {}
           leadCaptured = true;
           showChatUI();
-          loadGreeting();
+          if (followupMode) {
+            addMsg("Thanks " + name + "! Our team will reach out to you shortly about your question.", "bot");
+            followupMode = false;
+            pendingUnanswered = "";
+          } else {
+            loadGreeting();
+          }
           setTimeout(function () { inputEl.focus(); }, 50);
         } else {
           leadErrEl.textContent = (res.body && res.body.error) || "Could not save. Please try again.";
@@ -302,7 +317,20 @@
         } else if (!res.body || res.body.error) {
           addMsg(res.body && res.body.message ? res.body.message : "Sorry, something went wrong.", "bot");
         } else {
-          addMsg(res.body.answer || "I'm sorry, I don't have information about that.", "bot");
+          addMsg(res.body.answer || "I'd love to help you better! Let me connect you with our team.", "bot");
+          if (res.body.needs_lead) {
+            // Switch to follow-up lead capture
+            pendingUnanswered = q;
+            followupMode = true;
+            // Pre-fill nothing; just show the form
+            leadErrEl.textContent = "";
+            leadBtn.textContent = "Connect with team";
+            // Replace the intro text for follow-up mode
+            var intro = leadEl.querySelector("p");
+            if (intro) intro.textContent = "Share your contact info and our team will follow up.";
+            showLeadUI();
+            setTimeout(function () { leadNameEl.focus(); }, 50);
+          }
         }
       })
       .catch(function () {

@@ -64,12 +64,26 @@ Deno.serve(async (req) => {
       );
     }
 
-    // 3. Build grounded prompt
-    const systemPrompt = `You are "${bot.name}", a customer support assistant. You answer ONLY from the FAQ data below. If the answer is not contained in the FAQ data, you must respond exactly: "I'm sorry, I don't have information about that." Do not invent facts. Keep answers concise and friendly.
+    // 3. Build grounded prompt — semantic understanding, not keyword match.
+    // The model decides whether the knowledge base contains enough to answer.
+    // If not, it must reply with the literal sentinel `__NO_ANSWER__` so we can
+    // trigger the lead-capture flow on the client.
+    const NO_ANSWER = "__NO_ANSWER__";
+    const knowledge = (bot.faq_data || "").trim();
+    const systemPrompt = `You are "${bot.name}", a friendly and knowledgeable customer support assistant for a business.
 
-FAQ DATA:
+You have a KNOWLEDGE BASE (below) that was extracted from the company's website and/or FAQs. Use SEMANTIC understanding — answer related and paraphrased questions even when wording differs, as long as the underlying information is present or can be reasonably inferred from the knowledge base.
+
+RULES:
+1. Prefer answering when you have relevant information, even if not a perfect match. Synthesize across sections.
+2. Keep answers concise, warm, and conversational (2-5 sentences usually).
+3. Never invent specific facts (prices, hours, policies, contact details) that are not in the knowledge base.
+4. If the question is clearly outside the company's domain OR the knowledge base genuinely contains nothing related, respond with EXACTLY this token and nothing else: ${NO_ANSWER}
+5. Do NOT apologize about lacking information — either answer, or output the ${NO_ANSWER} token. The app will handle the rest.
+
+KNOWLEDGE BASE:
 """
-${bot.faq_data || "(no FAQ provided)"}
+${knowledge || "(empty)"}
 """`;
 
     // 4. Call Lovable AI Gateway
@@ -101,9 +115,17 @@ ${bot.faq_data || "(no FAQ provided)"}
     }
 
     const aiData = await aiRes.json();
-    const answer: string =
-      aiData?.choices?.[0]?.message?.content?.trim() ||
-      "I'm sorry, I don't have information about that.";
+    const rawAnswer: string = (aiData?.choices?.[0]?.message?.content ?? "").trim();
+
+    // Detect "cannot answer" → trigger lead capture on client.
+    const cannotAnswer =
+      !rawAnswer ||
+      rawAnswer.includes(NO_ANSWER) ||
+      /^i(?:'m| am)?\s+sorry,?\s+i\s+don'?t\s+have/i.test(rawAnswer);
+
+    const answer = cannotAnswer
+      ? "I'd love to help you better! Let me connect you with our team."
+      : rawAnswer;
 
     // 5. Increment credit + log message (best-effort, non-blocking on errors)
     await admin
@@ -117,7 +139,7 @@ ${bot.faq_data || "(no FAQ provided)"}
       answer,
     });
 
-    return json({ answer });
+    return json({ answer, needs_lead: cannotAnswer });
   } catch (e) {
     console.error("chat fn error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
