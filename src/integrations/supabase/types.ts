@@ -17,33 +17,42 @@ export type Database = {
       chatbots: {
         Row: {
           appearance: Json
+          crawl_status: string
           created_at: string
           faq_data: string
           id: string
           is_active: boolean
+          last_crawled_at: string | null
           name: string
+          source_url: string | null
           updated_at: string
           user_id: string
           welcome_message: string
         }
         Insert: {
           appearance?: Json
+          crawl_status?: string
           created_at?: string
           faq_data?: string
           id?: string
           is_active?: boolean
+          last_crawled_at?: string | null
           name: string
+          source_url?: string | null
           updated_at?: string
           user_id: string
           welcome_message?: string
         }
         Update: {
           appearance?: Json
+          crawl_status?: string
           created_at?: string
           faq_data?: string
           id?: string
           is_active?: boolean
+          last_crawled_at?: string | null
           name?: string
+          source_url?: string | null
           updated_at?: string
           user_id?: string
           welcome_message?: string
@@ -57,7 +66,10 @@ export type Database = {
           email: string
           id: string
           name: string
+          needs_followup: boolean
           phone: string | null
+          status: string
+          unanswered_question: string | null
         }
         Insert: {
           chatbot_id: string
@@ -65,7 +77,10 @@ export type Database = {
           email: string
           id?: string
           name: string
+          needs_followup?: boolean
           phone?: string | null
+          status?: string
+          unanswered_question?: string | null
         }
         Update: {
           chatbot_id?: string
@@ -73,7 +88,10 @@ export type Database = {
           email?: string
           id?: string
           name?: string
+          needs_followup?: boolean
           phone?: string | null
+          status?: string
+          unanswered_question?: string | null
         }
         Relationships: [
           {
