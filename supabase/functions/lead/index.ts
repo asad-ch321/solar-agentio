@@ -57,10 +57,41 @@ Deno.serve(async (req) => {
         ? unanswered_question.trim().slice(0, 1000)
         : null;
 
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Upsert behaviour: if a lead with same (chatbot_id, email) already exists,
+    // update it (e.g. to flag follow-up); otherwise insert a new row.
+    const { data: existing } = await admin
+      .from("leads")
+      .select("id, needs_followup, unanswered_question")
+      .eq("chatbot_id", chatbot_id)
+      .eq("email", cleanEmail)
+      .maybeSingle();
+
+    if (existing) {
+      const update: Record<string, unknown> = {
+        name: name.trim(),
+      };
+      if (phoneClean) update.phone = phoneClean;
+      if (unansweredClean) update.unanswered_question = unansweredClean;
+      if (needs_followup || unansweredClean) update.needs_followup = true;
+
+      const { error: updErr } = await admin
+        .from("leads")
+        .update(update)
+        .eq("id", existing.id);
+
+      if (updErr) {
+        console.error("lead update error", updErr);
+        return json({ error: "Could not update lead" }, 500);
+      }
+      return json({ ok: true, updated: true });
+    }
+
     const { error: insErr } = await admin.from("leads").insert({
       chatbot_id,
       name: name.trim(),
-      email: email.trim().toLowerCase(),
+      email: cleanEmail,
       phone: phoneClean,
       unanswered_question: unansweredClean,
       needs_followup: !!needs_followup || !!unansweredClean,
@@ -72,7 +103,7 @@ Deno.serve(async (req) => {
       return json({ error: "Could not save lead" }, 500);
     }
 
-    return json({ ok: true });
+    return json({ ok: true, created: true });
   } catch (e) {
     console.error("lead fn error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
