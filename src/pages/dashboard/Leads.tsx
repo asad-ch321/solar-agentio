@@ -179,6 +179,7 @@ const Leads = () => {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
+                  <TableHead>Extra info</TableHead>
                   <TableHead>Chatbot</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Date</TableHead>
