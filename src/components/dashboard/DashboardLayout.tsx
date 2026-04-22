@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bot, LayoutDashboard, LogOut, Plus } from "lucide-react";
+import { Bot, LayoutDashboard, LogOut, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -50,6 +50,7 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
         <aside className="space-y-1">
           {navItem("/dashboard", "My Chatbots", LayoutDashboard)}
           {navItem("/dashboard/new", "New Chatbot", Plus)}
+          {navItem("/dashboard/leads", "Leads", Users)}
         </aside>
         <main>{children}</main>
       </div>
