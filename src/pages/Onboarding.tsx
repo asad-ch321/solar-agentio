@@ -1,0 +1,228 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Bot, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import type { TablesUpdate } from "@/integrations/supabase/types";
+import { useProfile } from "@/hooks/useProfile";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
+
+const BUSINESS_TYPES = [
+  "E-commerce",
+  "Restaurant",
+  "Healthcare",
+  "Education",
+  "Real Estate",
+  "Agency",
+  "Other",
+];
+
+const HEARD_FROM = ["Google", "Facebook", "Friend", "Other"];
+
+const Onboarding = () => {
+  const { user } = useAuth();
+  const { profile, loading } = useProfile();
+  const navigate = useNavigate();
+
+  const [businessName, setBusinessName] = useState("");
+  const [businessType, setBusinessType] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [phone, setPhone] = useState("");
+  const [location, setLocation] = useState("");
+  const [heardFrom, setHeardFrom] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  // If already onboarded, bounce to dashboard
+  useEffect(() => {
+    if (!loading && profile?.onboarded_at) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [loading, profile, navigate]);
+
+  const save = async (skip = false) => {
+    if (!user) return;
+    if (!skip) {
+      if (!businessName.trim()) {
+        toast.error("Business name is required");
+        return;
+      }
+      if (!businessType) {
+        toast.error("Please select a business type");
+        return;
+      }
+    }
+    setSubmitting(true);
+    const payload: TablesUpdate<"profiles"> = {
+      onboarded_at: new Date().toISOString(),
+    };
+    if (!skip) {
+      payload.business_name = businessName.trim();
+      payload.business_type = businessType;
+      if (websiteUrl.trim()) payload.website_url = websiteUrl.trim();
+      if (phone.trim()) payload.phone = phone.trim();
+      if (location.trim()) payload.location = location.trim();
+      if (heardFrom) payload.heard_from = heardFrom;
+    }
+    const { error } = await supabase
+      .from("profiles")
+      .update(payload)
+      .eq("id", user.id);
+    setSubmitting(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(skip ? "You can update this later in Settings" : "Welcome aboard!");
+    navigate("/dashboard", { replace: true });
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-secondary/30 py-10">
+      <div className="container max-w-2xl">
+        <div className="mb-6 flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-gradient-hero">
+            <Bot className="h-5 w-5 text-primary-foreground" />
+          </div>
+          <span className="font-display text-lg font-bold">BotBuilder AI</span>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
+          <div className="mb-6">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Step 1 of 1 — Tell us about your business
+            </p>
+            <Progress value={100} className="mt-2 h-2" />
+          </div>
+
+          <h1 className="font-display text-2xl font-bold">Welcome! Let’s set up your workspace</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Help us personalize your experience. This will only take a minute.
+          </p>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              save(false);
+            }}
+            className="mt-6 grid gap-4"
+          >
+            <div className="grid gap-2">
+              <Label htmlFor="business_name">Business name *</Label>
+              <Input
+                id="business_name"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="Acme Inc."
+                maxLength={100}
+                required
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label>Business type / Industry *</Label>
+              <Select value={businessType} onValueChange={setBusinessType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select an industry" />
+                </SelectTrigger>
+                <SelectContent>
+                  {BUSINESS_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="website_url">Website URL</Label>
+              <Input
+                id="website_url"
+                type="url"
+                value={websiteUrl}
+                onChange={(e) => setWebsiteUrl(e.target.value)}
+                placeholder="https://yourbusiness.com"
+                maxLength={255}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="phone">Phone number</Label>
+                <Input
+                  id="phone"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+1 555 000 1234"
+                  maxLength={30}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="location">City / Location</Label>
+                <Input
+                  id="location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="New York, USA"
+                  maxLength={100}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label>How did you hear about us?</Label>
+              <Select value={heardFrom} onValueChange={setHeardFrom}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select an option" />
+                </SelectTrigger>
+                <SelectContent>
+                  {HEARD_FROM.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => save(true)}
+                disabled={submitting}
+              >
+                Skip for now
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Continue to dashboard
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Onboarding;

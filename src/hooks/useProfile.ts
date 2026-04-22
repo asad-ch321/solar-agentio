@@ -12,6 +12,11 @@ export type Profile = {
   full_name: string | null;
   phone: string | null;
   location: string | null;
+  business_name: string | null;
+  business_type: string | null;
+  website_url: string | null;
+  heard_from: string | null;
+  onboarded_at: string | null;
 };
 
 export const useProfile = () => {
