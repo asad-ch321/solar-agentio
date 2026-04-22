@@ -12,7 +12,7 @@ export const Navbar = () => {
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-hero shadow-glow">
             <Bot className="h-5 w-5 text-primary-foreground" />
           </div>
-          <span className="font-display text-xl font-bold tracking-tight">BotBuilder AI</span>
+          <span className="font-display text-xl font-bold tracking-tight">CrawlBot AI</span>
         </Link>
         <nav className="hidden items-center gap-8 md:flex">
           <a href="#features" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Features</a>

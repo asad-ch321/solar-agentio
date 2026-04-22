@@ -124,7 +124,7 @@
     '</div>' +
     '<div id="bb-msgs"></div>' +
     '<form id="bb-form"><input id="bb-input" placeholder="Type a message…" autocomplete="off" maxlength="1000"/><button id="bb-send" type="submit">Send</button></form>' +
-    '<div id="bb-footer">Powered by <a href="' + ORIGIN + '" target="_blank" rel="noopener">BotBuilder AI</a></div>';
+    '<div id="bb-footer">Powered by <a href="' + ORIGIN + '" target="_blank" rel="noopener">CrawlBot AI</a></div>';
 
   document.body.appendChild(bubble);
   document.body.appendChild(win);

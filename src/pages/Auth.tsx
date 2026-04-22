@@ -106,7 +106,7 @@ const Auth = () => {
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-hero shadow-glow">
             <Bot className="h-5 w-5 text-primary-foreground" />
           </div>
-          <span className="font-display text-xl font-bold">BotBuilder AI</span>
+          <span className="font-display text-xl font-bold">CrawlBot AI</span>
         </Link>
         {awaitingConfirmation ? (
           <div className="rounded-2xl border border-border bg-card p-8 shadow-elegant text-center">

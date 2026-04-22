@@ -8,7 +8,7 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    /* BotBuilder AI — dark blue + white */
+    /* CrawlBot AI — dark blue + white */
     --background: 0 0% 100%;
     --foreground: 222 47% 11%;
 

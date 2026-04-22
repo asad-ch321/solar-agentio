@@ -7,9 +7,9 @@ export const Footer = () => (
         <div className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-hero">
           <Bot className="h-4 w-4 text-primary-foreground" />
         </div>
-        <span className="font-display font-semibold">BotBuilder AI</span>
+        <span className="font-display font-semibold">CrawlBot AI</span>
       </div>
-      <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} BotBuilder AI. All rights reserved.</p>
+      <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} CrawlBot AI. All rights reserved.</p>
     </div>
   </footer>
 );
