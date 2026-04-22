@@ -102,7 +102,7 @@ const Onboarding = () => {
           <div className="flex h-9 w-9 items-center justify-center rounded-md bg-gradient-hero">
             <Bot className="h-5 w-5 text-primary-foreground" />
           </div>
-          <span className="font-display text-lg font-bold">BotBuilder AI</span>
+          <span className="font-display text-lg font-bold">CrawlBot AI</span>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-8 shadow-sm">
