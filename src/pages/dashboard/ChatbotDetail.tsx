@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -7,10 +7,43 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Copy, Loader2, Trash2 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Copy, Download, Loader2, MessageSquare, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
+
+type Appearance = {
+  primary_color: string;
+  theme: "light" | "dark";
+  position: "bottom-right" | "bottom-left";
+  header_text: string;
+};
 
 type Bot = {
   id: string;
@@ -18,7 +51,27 @@ type Bot = {
   welcome_message: string;
   faq_data: string;
   is_active: boolean;
+  appearance: Appearance;
 };
+
+type Lead = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  created_at: string;
+};
+
+type Message = { created_at: string };
+
+const DEFAULT_APPEARANCE: Appearance = {
+  primary_color: "#1a3a8f",
+  theme: "light",
+  position: "bottom-right",
+  header_text: "",
+};
+
+const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 const ChatbotDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +79,8 @@ const ChatbotDetail = () => {
   const [bot, setBot] = useState<Bot | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
 
   useEffect(() => {
     if (!id) return;
@@ -36,7 +91,27 @@ const ChatbotDetail = () => {
         navigate("/dashboard");
         return;
       }
-      setBot(data as Bot);
+      const normalized: Bot = {
+        ...(data as any),
+        appearance: { ...DEFAULT_APPEARANCE, ...((data as any).appearance ?? {}) },
+      };
+      setBot(normalized);
+      const since = new Date();
+      since.setDate(since.getDate() - 30);
+      const [{ data: leadData }, { data: msgData }] = await Promise.all([
+        supabase
+          .from("leads")
+          .select("id,name,email,phone,created_at")
+          .eq("chatbot_id", id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("messages")
+          .select("created_at")
+          .eq("chatbot_id", id)
+          .gte("created_at", since.toISOString()),
+      ]);
+      setLeads((leadData as Lead[]) ?? []);
+      setMessages((msgData as Message[]) ?? []);
       setLoading(false);
     })();
   }, [id, navigate]);
@@ -51,11 +126,57 @@ const ChatbotDetail = () => {
         welcome_message: bot.welcome_message,
         faq_data: bot.faq_data,
         is_active: bot.is_active,
+        appearance: bot.appearance,
       })
       .eq("id", bot.id);
     setSaving(false);
     if (error) toast.error(error.message);
     else toast.success("Saved");
+  };
+
+  const exportLeadsCsv = () => {
+    if (leads.length === 0) {
+      toast.error("No leads to export");
+      return;
+    }
+    const header = ["Name", "Email", "Phone", "Date"];
+    const rows = leads.map((l) => [
+      l.name,
+      l.email,
+      l.phone ?? "",
+      new Date(l.created_at).toISOString(),
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map(csvEscape).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `leads-${bot?.name ?? "chatbot"}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const dailyMessages = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      map.set(d.toISOString().slice(0, 10), 0);
+    }
+    messages.forEach((m) => {
+      const k = m.created_at.slice(0, 10);
+      if (map.has(k)) map.set(k, (map.get(k) ?? 0) + 1);
+    });
+    return Array.from(map.entries()).map(([k, v]) => ({ date: k.slice(5), messages: v }));
+  }, [messages]);
+
+  const updateAppearance = (patch: Partial<Appearance>) => {
+    if (!bot) return;
+    setBot({ ...bot, appearance: { ...bot.appearance, ...patch } });
   };
 
   const remove = async () => {
@@ -101,6 +222,9 @@ const ChatbotDetail = () => {
           <TabsList>
             <TabsTrigger value="settings">Settings</TabsTrigger>
             <TabsTrigger value="test">Test chat</TabsTrigger>
+            <TabsTrigger value="appearance">Appearance</TabsTrigger>
+            <TabsTrigger value="leads">Leads</TabsTrigger>
+            <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="embed">Embed code</TabsTrigger>
           </TabsList>
 
@@ -131,6 +255,195 @@ const ChatbotDetail = () => {
               Try your chatbot in real time. Each message uses 1 credit.
             </p>
             <ChatTester chatbotId={bot.id} welcome={bot.welcome_message} />
+          </TabsContent>
+
+          <TabsContent value="appearance" className="mt-6 space-y-6 rounded-xl border border-border bg-card p-6">
+            <div>
+              <h3 className="font-display text-lg font-semibold">Widget appearance</h3>
+              <p className="text-sm text-muted-foreground">
+                Customize how the embedded chat looks on your website.
+              </p>
+            </div>
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Primary color</Label>
+                <div className="flex items-center gap-3">
+                  <Input
+                    type="color"
+                    value={bot.appearance.primary_color}
+                    onChange={(e) => updateAppearance({ primary_color: e.target.value })}
+                    className="h-10 w-16 cursor-pointer p-1"
+                  />
+                  <Input
+                    value={bot.appearance.primary_color}
+                    onChange={(e) => updateAppearance({ primary_color: e.target.value })}
+                    placeholder="#1a3a8f"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Theme</Label>
+                <Select
+                  value={bot.appearance.theme}
+                  onValueChange={(v) => updateAppearance({ theme: v as Appearance["theme"] })}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="light">Light</SelectItem>
+                    <SelectItem value="dark">Dark</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Position</Label>
+                <Select
+                  value={bot.appearance.position}
+                  onValueChange={(v) => updateAppearance({ position: v as Appearance["position"] })}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bottom-right">Bottom right</SelectItem>
+                    <SelectItem value="bottom-left">Bottom left</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Header text</Label>
+                <Input
+                  value={bot.appearance.header_text}
+                  onChange={(e) => updateAppearance({ header_text: e.target.value })}
+                  placeholder={bot.name}
+                  maxLength={60}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Shown at the top of the widget. Defaults to chatbot name when empty.
+                </p>
+              </div>
+            </div>
+            <div
+              className="rounded-lg border border-border p-4"
+              style={{
+                background: bot.appearance.theme === "dark" ? "#0f172a" : "#f8fafc",
+              }}
+            >
+              <div
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"
+                style={{ background: bot.appearance.primary_color }}
+              >
+                {bot.appearance.header_text || bot.name}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">Live color preview</p>
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={save} disabled={saving}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save appearance
+              </Button>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="leads" className="mt-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-lg font-semibold">Leads for this chatbot</h3>
+                <p className="text-sm text-muted-foreground">{leads.length} total</p>
+              </div>
+              <Button onClick={exportLeadsCsv} variant="outline" size="sm">
+                <Download className="mr-2 h-4 w-4" /> Export CSV
+              </Button>
+            </div>
+            {leads.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-12 text-center">
+                <Users className="mx-auto h-10 w-10 text-muted-foreground" />
+                <h3 className="mt-4 font-display text-lg font-semibold">No leads yet</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Visitor info will show up here once people start chatting.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Date</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {leads.map((l) => (
+                      <TableRow key={l.id}>
+                        <TableCell className="font-medium">{l.name}</TableCell>
+                        <TableCell>
+                          <a href={`mailto:${l.email}`} className="text-primary hover:underline">
+                            {l.email}
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{l.phone ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {new Date(l.created_at).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="analytics" className="mt-6 space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <MessageSquare className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Messages (30d)</p>
+                    <p className="font-display text-xl font-semibold">{messages.length}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Visitors (leads)</p>
+                    <p className="font-display text-xl font-semibold">{leads.length}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <MessageSquare className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Avg msgs / visitor</p>
+                    <p className="font-display text-xl font-semibold">
+                      {leads.length > 0 ? (messages.length / leads.length).toFixed(1) : "0"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <h3 className="mb-4 font-display text-sm font-semibold">Messages — last 30 days</h3>
+              <div className="h-[260px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dailyMessages} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} interval={4} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} allowDecimals={false} />
+                    <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                    <Bar dataKey="messages" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </TabsContent>
 
           <TabsContent value="embed" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-6">
