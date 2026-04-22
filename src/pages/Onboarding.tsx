@@ -144,6 +144,11 @@ const Onboarding = () => {
     }
 
     setProfile((current) => (current ? { ...current, ...payload } : current));
+    try {
+      window.localStorage.setItem(`onboarding_completed_${user.id}`, "true");
+    } catch {
+      // ignore
+    }
     await refreshProfile();
     setSubmitting(false);
     toast.success("Welcome aboard!");
