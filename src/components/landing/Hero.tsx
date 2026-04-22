@@ -12,27 +12,27 @@ export const Hero = () => {
         <div className="mx-auto max-w-4xl text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-4 py-1.5 text-sm font-medium text-primary backdrop-blur">
             <Sparkles className="h-4 w-4" />
-            Powered by Google Gemini
+            Crawl. Capture. Convert.
           </div>
           <h1 className="font-display text-5xl font-bold leading-[1.05] tracking-tight text-foreground md:text-7xl">
-            Build AI chatbots
+            Turn Your Website Into a
             <br />
-            <span className="bg-gradient-hero bg-clip-text text-transparent">trained on your FAQs</span>
+            <span className="bg-gradient-hero bg-clip-text text-transparent">24/7 Lead Generation Machine</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground md:text-xl">
-            Paste your FAQ data, get an embeddable chat widget in minutes. Answer customer questions 24/7 with an AI that only speaks from your content.
+            CrawlBot AI crawls your entire website, captures leads conversationally, and answers customer questions — all on autopilot.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Button size="lg" asChild className="shadow-elegant">
               <Link to="/auth?mode=signup">
-                Start building free <ArrowRight className="ml-2 h-4 w-4" />
+                Start Free — No Credit Card Required <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
               <a href="#pricing">View pricing</a>
             </Button>
           </div>
-          <p className="mt-6 text-sm text-muted-foreground">No credit card required · 100 free credits/month</p>
+          <p className="mt-6 text-sm text-muted-foreground">100 free credits/month · 1 chatbot included</p>
         </div>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import { Bot } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export const Footer = () => (
   <footer className="border-t border-border bg-background py-12">
@@ -9,7 +10,12 @@ export const Footer = () => (
         </div>
         <span className="font-display font-semibold">CrawlBot AI</span>
       </div>
-      <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} CrawlBot AI. All rights reserved.</p>
+      <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <Link to="/privacy" className="transition-colors hover:text-foreground">Privacy Policy</Link>
+        <Link to="/terms" className="transition-colors hover:text-foreground">Terms of Service</Link>
+        <Link to="/contact" className="transition-colors hover:text-foreground">Contact</Link>
+      </nav>
+      <p className="text-sm text-muted-foreground">© 2026 CrawlBot AI. All rights reserved.</p>
     </div>
   </footer>
 );

@@ -8,24 +8,31 @@ const plans = [
     price: "$0",
     period: "/month",
     desc: "Perfect to try things out.",
-    features: ["1 chatbot", "100 messages / month", "Embed on 1 website", "Community support"],
+    features: [
+      "1 chatbot",
+      "100 credits / month",
+      "Website URL crawling",
+      "Lead capture & dashboard",
+      "Embed on any website",
+    ],
     cta: "Start free",
     highlighted: false,
   },
   {
     name: "Pro",
-    price: "$25",
+    price: "$30",
     period: "/month",
-    desc: "For growing teams shipping real bots.",
+    desc: "For growing teams converting real traffic.",
     features: [
       "Unlimited chatbots",
-      "5,000 messages / month",
-      "1 month free trial",
+      "5,000 credits / month",
+      "Leads dashboard with CSV export",
+      "Analytics & usage tracking",
+      "Appearance customization",
       "Early access to new features",
       "Priority support",
-      "Add-on: 1,000 credits for $5",
     ],
-    cta: "Start 1-month trial",
+    cta: "Upgrade to Pro",
     highlighted: true,
   },
 ];
@@ -42,9 +49,7 @@ export const Pricing = () => (
           <div
             key={p.name}
             className={`relative rounded-2xl border p-8 ${
-              p.highlighted
-                ? "border-primary bg-card shadow-elegant"
-                : "border-border bg-card"
+              p.highlighted ? "border-primary bg-card shadow-elegant" : "border-border bg-card"
             }`}
           >
             {p.highlighted && (
@@ -58,11 +63,7 @@ export const Pricing = () => (
               <span className="font-display text-5xl font-bold">{p.price}</span>
               <span className="text-muted-foreground">{p.period}</span>
             </div>
-            <Button
-              className="mt-6 w-full"
-              variant={p.highlighted ? "default" : "outline"}
-              asChild
-            >
+            <Button className="mt-6 w-full" variant={p.highlighted ? "default" : "outline"} asChild>
               <Link to="/auth?mode=signup">{p.cta}</Link>
             </Button>
             <ul className="mt-8 space-y-3">

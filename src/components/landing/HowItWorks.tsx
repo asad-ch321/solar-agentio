@@ -1,7 +1,7 @@
 const steps = [
-  { n: "01", title: "Create a chatbot", desc: "Name it and write a friendly welcome message." },
-  { n: "02", title: "Paste your FAQs", desc: "Drop in your knowledge base — the bot only answers from this." },
-  { n: "03", title: "Embed anywhere", desc: "Copy a single script tag onto your site. Done." },
+  { n: "01", title: "Paste your website URL", desc: "CrawlBot AI crawls your entire site — homepage, about, services, pricing, blog and more." },
+  { n: "02", title: "Customize your bot", desc: "Set the name, welcome message, and brand colors so it feels like part of your site." },
+  { n: "03", title: "Embed in 2 minutes", desc: "Drop one line of code on any website. The bot greets, captures leads, and answers — 24/7." },
 ];
 
 export const HowItWorks = () => (
