@@ -5,6 +5,10 @@ import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  optimizeDeps: {
+    include: ["react", "react-dom", "react-dom/client", "recharts"],
+    force: true,
+  },
   server: {
     host: "::",
     port: 8080,
