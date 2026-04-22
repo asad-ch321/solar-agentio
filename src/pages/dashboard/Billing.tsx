@@ -41,7 +41,13 @@ const PLANS: PlanCard[] = [
     monthly: 0,
     annual: 0,
     annualTotal: 0,
-    features: ["1 chatbot", "100 credits / month", "CrawlBot AI branding"],
+    features: [
+      "1 chatbot",
+      "100 credits / month",
+      "Website URL crawling",
+      "Lead capture & dashboard",
+      "CrawlBot AI branding (cannot remove)",
+    ],
   },
   {
     id: "pro",
@@ -51,8 +57,10 @@ const PLANS: PlanCard[] = [
     annualTotal: 360,
     savePct: 23,
     features: [
-      "Unlimited chatbots",
+      "5 chatbots",
       "5,000 credits / month",
+      "Leads dashboard with CSV export",
+      "Analytics & usage tracking",
       "Appearance customization",
       "Remove CrawlBot AI branding",
       "Priority support",
@@ -67,11 +75,11 @@ const PLANS: PlanCard[] = [
     annualTotal: 600,
     savePct: 15,
     features: [
+      "10 chatbots",
+      "15,000 credits / month",
       "Everything in Pro",
-      "20,000 credits / month",
-      "Team seats & roles",
-      "Custom integrations",
-      "SLA & premium support",
+      "Early access to new features",
+      "Priority support",
     ],
   },
 ];
