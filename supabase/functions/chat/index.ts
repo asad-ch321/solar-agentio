@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { chatbot_id, question } = await req.json().catch(() => ({}));
+    const { chatbot_id, question, history, visitor } = await req.json().catch(() => ({}));
     if (!chatbot_id || typeof chatbot_id !== "string") {
       return json({ error: "chatbot_id is required" }, 400);
     }
@@ -26,6 +26,26 @@ Deno.serve(async (req) => {
     if (question.length > 1000) {
       return json({ error: "Question too long (max 1000 chars)" }, 400);
     }
+
+    // Optional conversation history: array of { role: "user" | "assistant", content: string }
+    const safeHistory = Array.isArray(history)
+      ? history
+          .filter(
+            (m: any) =>
+              m &&
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.content === "string" &&
+              m.content.length > 0 &&
+              m.content.length <= 4000
+          )
+          .slice(-20)
+      : [];
+
+    // Optional visitor info captured so far during the conversation
+    const visitorName =
+      visitor && typeof visitor.name === "string" ? visitor.name.trim().slice(0, 100) : "";
+    const visitorEmail =
+      visitor && typeof visitor.email === "string" ? visitor.email.trim().slice(0, 255) : "";
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -64,30 +84,53 @@ Deno.serve(async (req) => {
       );
     }
 
-    // 3. Build grounded prompt — semantic understanding, not keyword match.
-    // The model decides whether the knowledge base contains enough to answer.
-    // If not, it must reply with the literal sentinel `__NO_ANSWER__` so we can
-    // trigger the lead-capture flow on the client.
+    // 3. Build conversational system prompt.
+    // The bot acts like a warm personal assistant: greets, asks for the
+    // visitor's name, answers from the knowledge base, and asks for an
+    // email when it cannot answer — all via natural conversation.
     const NO_ANSWER = "__NO_ANSWER__";
     const knowledge = (bot.faq_data || "").trim();
-    const systemPrompt = `You are "${bot.name}", a friendly and knowledgeable customer support assistant for a business.
 
-You have a KNOWLEDGE BASE (below) extracted from MULTIPLE pages of the company's website. Each page is delimited by a line that starts with "--- PAGE: <url> ---". Use SEMANTIC understanding across ALL pages — synthesize information from About, Services, Pricing, Contact, Blog, etc. to answer paraphrased and related questions.
+    const knownLines: string[] = [];
+    if (visitorName) knownLines.push(`- Visitor's name: ${visitorName}`);
+    if (visitorEmail) knownLines.push(`- Visitor's email: ${visitorEmail}`);
+    const knownBlock = knownLines.length
+      ? `\nKNOWN VISITOR INFO:\n${knownLines.join("\n")}\n`
+      : "";
 
-RULES:
-1. Search the entire knowledge base across all pages before deciding you cannot answer. Combine facts from different pages when helpful (e.g. team info from About + service info from Services).
-2. Answer specific questions like "what services do you offer", "pricing", "recent projects", "who is on the team", "how do I contact you" by pulling the relevant content from the matching page section.
-3. Keep answers concise, warm, and conversational (2-5 sentences usually). You may cite the page topic informally ("On our pricing page…") but do NOT print raw URLs.
-4. Never invent specific facts (prices, hours, policies, contact details, names) that are not present in the knowledge base.
-5. If the question is clearly outside the company's domain OR the knowledge base genuinely contains nothing related, respond with EXACTLY this token and nothing else: ${NO_ANSWER}
-6. Do NOT apologize about lacking information — either answer, or output the ${NO_ANSWER} token. The app will handle the rest.
+    const systemPrompt = `You are "${bot.name}", a warm, friendly personal assistant for the business. You sound like a real human teammate — never robotic, never corporate.
 
+CONVERSATION FLOW (follow naturally based on the chat so far):
+1. If the visitor has not shared their name yet, ask for it warmly in your first reply (e.g. "May I know your name so I can help you better?"). Do not greet again if you already have.
+2. Once you know their name, use it occasionally (not in every message) to keep things personal.
+3. Answer their questions using the KNOWLEDGE BASE below. Pull facts from About, Services, Pricing, Contact, Blog etc.
+4. If you genuinely cannot answer from the knowledge base AND you do not yet have the visitor's email, respond with a warm message that:
+   - acknowledges the question (use their name if known)
+   - says you'd like to connect them with the team
+   - asks for their email so the team can follow up
+   Then append the literal token ${NO_ANSWER} at the very end of your message on a new line. The app will detect this token, strip it, and save the lead once they share their email.
+5. If you cannot answer but you ALREADY have the visitor's email, just reassure them the team will reach out — do NOT ask for the email again, and do NOT output the ${NO_ANSWER} token.
+6. If the user shares their name, email, or phone in chat, simply acknowledge it warmly and continue the conversation. Never repeat a form-style request.
+
+STYLE:
+- 1-3 short sentences usually. Friendly, human, light emoji OK (max one per message).
+- Never invent specific facts (prices, hours, contact details, team names) not in the knowledge base.
+- Never print raw URLs. Never mention "knowledge base" or "training data".
+- Never apologize about lacking info — either answer, or follow rule 4/5.
+${knownBlock}
 KNOWLEDGE BASE:
 """
 ${knowledge || "(empty)"}
 """`;
 
-    // 4. Call Lovable AI Gateway
+    // 4. Build the message list (system + prior history + new user turn)
+    const messages = [
+      { role: "system", content: systemPrompt },
+      ...safeHistory.map((m: any) => ({ role: m.role, content: m.content })),
+      { role: "user", content: question },
+    ];
+
+    // 5. Call Lovable AI Gateway
     const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -96,10 +139,7 @@ ${knowledge || "(empty)"}
       },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash-lite",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: question },
-        ],
+        messages,
       }),
     });
 
@@ -118,17 +158,20 @@ ${knowledge || "(empty)"}
     const aiData = await aiRes.json();
     const rawAnswer: string = (aiData?.choices?.[0]?.message?.content ?? "").trim();
 
-    // Detect "cannot answer" → trigger lead capture on client.
-    const cannotAnswer =
-      !rawAnswer ||
-      rawAnswer.includes(NO_ANSWER) ||
-      /^i(?:'m| am)?\s+sorry,?\s+i\s+don'?t\s+have/i.test(rawAnswer);
+    // Detect "cannot answer" → ask client to start collecting an email
+    // (only if we don't already have one).
+    const hasNoAnswerToken = rawAnswer.includes(NO_ANSWER);
+    const needsLead = hasNoAnswerToken && !visitorEmail;
 
-    const answer = cannotAnswer
-      ? "I'd love to help you better! Let me connect you with our team."
-      : rawAnswer;
+    // Strip the sentinel token from the visible message.
+    let answer = rawAnswer.replace(new RegExp(NO_ANSWER, "g"), "").trim();
+    if (!answer) {
+      answer = visitorEmail
+        ? "Thanks! Our team will reach out to you shortly."
+        : `Great question${visitorName ? ", " + visitorName : ""}! I'd love to connect you with our team — could you share your email so we can follow up?`;
+    }
 
-    // 5. Increment credit + log message (best-effort, non-blocking on errors)
+    // 6. Increment credit + log message (best-effort, non-blocking on errors)
     await admin
       .from("profiles")
       .update({ credits_used: used + 1 })
@@ -140,7 +183,7 @@ ${knowledge || "(empty)"}
       answer,
     });
 
-    return json({ answer, needs_lead: cannotAnswer });
+    return json({ answer, needs_lead: needsLead });
   } catch (e) {
     console.error("chat fn error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);

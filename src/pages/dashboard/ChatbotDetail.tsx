@@ -37,6 +37,7 @@ import { CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw,
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
+import { useProfile } from "@/hooks/useProfile";
 
 type Appearance = {
   primary_color: string;
@@ -82,6 +83,7 @@ const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
 const ChatbotDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { profile } = useProfile();
   const [bot, setBot] = useState<Bot | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -368,7 +370,11 @@ const ChatbotDetail = () => {
             <p className="mb-3 text-sm text-muted-foreground">
               Try your chatbot in real time. Each message uses 1 credit.
             </p>
-            <ChatTester chatbotId={bot.id} welcome={bot.welcome_message} />
+            <ChatTester
+              chatbotId={bot.id}
+              welcome={bot.welcome_message}
+              businessName={profile?.business_name ?? bot.name}
+            />
           </TabsContent>
 
           <TabsContent value="appearance" className="mt-6 space-y-6 rounded-xl border border-border bg-card p-6">
