@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import {
   Bar,
   BarChart,
@@ -33,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Copy, Download, Loader2, MessageSquare, Trash2, Users } from "lucide-react";
+import { CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
@@ -52,6 +53,9 @@ type Bot = {
   faq_data: string;
   is_active: boolean;
   appearance: Appearance;
+  source_url: string | null;
+  last_crawled_at: string | null;
+  crawl_status: string;
 };
 
 type Lead = {
@@ -60,6 +64,9 @@ type Lead = {
   email: string;
   phone: string | null;
   created_at: string;
+  unanswered_question: string | null;
+  needs_followup: boolean;
+  status: string;
 };
 
 type Message = { created_at: string };
@@ -81,6 +88,8 @@ const ChatbotDetail = () => {
   const [saving, setSaving] = useState(false);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [crawling, setCrawling] = useState(false);
+  const [siteUrl, setSiteUrl] = useState("");
 
   useEffect(() => {
     if (!id) return;
@@ -96,12 +105,13 @@ const ChatbotDetail = () => {
         appearance: { ...DEFAULT_APPEARANCE, ...((data as any).appearance ?? {}) },
       };
       setBot(normalized);
+      setSiteUrl(normalized.source_url ?? "");
       const since = new Date();
       since.setDate(since.getDate() - 30);
       const [{ data: leadData }, { data: msgData }] = await Promise.all([
         supabase
           .from("leads")
-          .select("id,name,email,phone,created_at")
+          .select("id,name,email,phone,created_at,unanswered_question,needs_followup,status")
           .eq("chatbot_id", id)
           .order("created_at", { ascending: false }),
         supabase
@@ -124,7 +134,6 @@ const ChatbotDetail = () => {
       .update({
         name: bot.name,
         welcome_message: bot.welcome_message,
-        faq_data: bot.faq_data,
         is_active: bot.is_active,
         appearance: bot.appearance,
       })
@@ -132,6 +141,62 @@ const ChatbotDetail = () => {
     setSaving(false);
     if (error) toast.error(error.message);
     else toast.success("Saved");
+  };
+
+  const retrain = async () => {
+    if (!bot) return;
+    const url = siteUrl.trim();
+    if (!url) {
+      toast.error("Please enter a website URL first.");
+      return;
+    }
+    setCrawling(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("crawl-site", {
+        body: { url },
+      });
+      if (error) {
+        const ctx = (error as { context?: Response }).context;
+        let msg = error.message || "Failed to crawl site";
+        try {
+          if (ctx) {
+            const j = await ctx.clone().json();
+            if (j?.error) msg = j.error;
+          }
+        } catch { /* ignore */ }
+        toast.error(msg);
+        return;
+      }
+      if (!data?.text) {
+        toast.error("No content extracted from the site");
+        return;
+      }
+      const now = new Date().toISOString();
+      const sourceUrl = data.source_url ?? url;
+      const { error: upErr } = await supabase
+        .from("chatbots")
+        .update({
+          faq_data: data.text,
+          source_url: sourceUrl,
+          last_crawled_at: now,
+          crawl_status: "ready",
+        })
+        .eq("id", bot.id);
+      if (upErr) {
+        toast.error(upErr.message);
+        return;
+      }
+      setBot({
+        ...bot,
+        faq_data: data.text,
+        source_url: sourceUrl,
+        last_crawled_at: now,
+        crawl_status: "ready",
+      });
+      toast.success(`AI re-trained on ${(data.length ?? data.text.length).toLocaleString()} characters.`);
+    } finally {
+      setCrawling(false);
+    }
   };
 
   const exportLeadsCsv = () => {
