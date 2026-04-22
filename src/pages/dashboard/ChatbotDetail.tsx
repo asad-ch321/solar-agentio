@@ -206,16 +206,33 @@ const ChatbotDetail = () => {
     }
   };
 
+  // Fields enabled by the bot owner — used to drive both the leads table columns
+  // and the CSV export, so users only see what they actually collect.
+  const enabledFields = useMemo(
+    () => (bot?.lead_fields ?? []).filter((f) => f.enabled),
+    [bot?.lead_fields],
+  );
+
+  const fieldValue = (l: Lead, key: string): string => {
+    if (key === "name") return l.name ?? "";
+    if (key === "email") return l.email ?? "";
+    if (key === "phone") return l.phone ?? "";
+    return (l.extras && (l.extras as Record<string, string>)[key]) ?? "";
+  };
+
   const exportLeadsCsv = () => {
     if (leads.length === 0) {
       toast.error("No leads to export");
       return;
     }
-    const header = ["Name", "Email", "Phone", "Date"];
+    const cols = enabledFields.map((f) => ({
+      key: f.key === "custom" ? f.custom_id || f.label : f.key,
+      label: f.label,
+    }));
+    const header = [...cols.map((c) => c.label), "Status", "Date"];
     const rows = leads.map((l) => [
-      l.name,
-      l.email,
-      l.phone ?? "",
+      ...cols.map((c) => fieldValue(l, c.key)),
+      l.needs_followup ? "Needs follow up" : "New",
       new Date(l.created_at).toISOString(),
     ]);
     const csv = [header, ...rows]
