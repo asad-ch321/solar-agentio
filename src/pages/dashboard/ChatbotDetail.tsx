@@ -38,21 +38,26 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
 import { useProfile } from "@/hooks/useProfile";
-
-type Appearance = {
-  primary_color: string;
-  theme: "light" | "dark";
-  position: "bottom-right" | "bottom-left";
-  header_text: string;
-};
+import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEditor";
+import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
+import {
+  Appearance,
+  DEFAULT_APPEARANCE,
+  LeadField,
+  isPro as isProPlan,
+  normalizeAppearance,
+  normalizeLeadFields,
+} from "@/lib/chatbot-config";
 
 type Bot = {
   id: string;
+  user_id: string;
   name: string;
   welcome_message: string;
   faq_data: string;
   is_active: boolean;
   appearance: Appearance;
+  lead_fields: LeadField[];
   source_url: string | null;
   last_crawled_at: string | null;
   crawl_status: string;
@@ -63,6 +68,7 @@ type Lead = {
   name: string;
   email: string;
   phone: string | null;
+  extras: Record<string, string> | null;
   created_at: string;
   unanswered_question: string | null;
   needs_followup: boolean;
@@ -70,13 +76,6 @@ type Lead = {
 };
 
 type Message = { created_at: string };
-
-const DEFAULT_APPEARANCE: Appearance = {
-  primary_color: "#1a3a8f",
-  theme: "light",
-  position: "bottom-right",
-  header_text: "",
-};
 
 const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
 

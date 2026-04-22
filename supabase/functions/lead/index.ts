@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { chatbot_id, name, email, phone, unanswered_question, needs_followup } =
+    const { chatbot_id, name, email, phone, extras, unanswered_question, needs_followup } =
       await req.json().catch(() => ({}));
 
     if (!chatbot_id || typeof chatbot_id !== "string") {
@@ -36,6 +36,22 @@ Deno.serve(async (req) => {
         return json({ error: "Invalid phone (max 30 chars)" }, 400);
       }
       phoneClean = phone.trim();
+    }
+
+    // Sanitise extras: object of string→string, max 20 keys, values truncated.
+    let extrasClean: Record<string, string> = {};
+    if (extras && typeof extras === "object" && !Array.isArray(extras)) {
+      let count = 0;
+      for (const [k, v] of Object.entries(extras as Record<string, unknown>)) {
+        if (count >= 20) break;
+        if (k === "name" || k === "email" || k === "phone") continue;
+        if (typeof k !== "string" || k.length === 0 || k.length > 60) continue;
+        if (typeof v !== "string") continue;
+        const cleaned = v.trim().slice(0, 500);
+        if (!cleaned) continue;
+        extrasClean[k] = cleaned;
+        count++;
+      }
     }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -75,6 +91,7 @@ Deno.serve(async (req) => {
       if (phoneClean) update.phone = phoneClean;
       if (unansweredClean) update.unanswered_question = unansweredClean;
       if (needs_followup || unansweredClean) update.needs_followup = true;
+      if (Object.keys(extrasClean).length > 0) update.extras = extrasClean;
 
       const { error: updErr } = await admin
         .from("leads")
@@ -93,6 +110,7 @@ Deno.serve(async (req) => {
       name: name.trim(),
       email: cleanEmail,
       phone: phoneClean,
+      extras: extrasClean,
       unanswered_question: unansweredClean,
       needs_followup: !!needs_followup || !!unansweredClean,
       status: "new",
