@@ -265,6 +265,11 @@ const Dashboard = () => {
 
         {loading ? (
           <div className="rounded-xl border border-dashed border-border p-12 text-center text-muted-foreground">Loading…</div>
+        ) : loadError ? (
+          <div className="rounded-xl border border-dashed border-border p-12 text-center">
+            <h3 className="font-display text-lg font-semibold">Dashboard unavailable</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
+          </div>
         ) : bots.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-12 text-center">
             <Bot className="mx-auto h-10 w-10 text-muted-foreground" />
