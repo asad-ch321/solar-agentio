@@ -1,9 +1,9 @@
 import { Link, useLocation } from "react-router-dom";
 import { Bot, CreditCard, LayoutDashboard, Plus, Settings, Users } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
+import { useProfile } from "@/hooks/useProfile";
 
 export const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
-  const { user } = useAuth();
+  const { profile } = useProfile();
   const location = useLocation();
 
   const navItem = (to: string, label: string, Icon: typeof LayoutDashboard) => {
@@ -32,7 +32,9 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
             <span className="font-display font-bold">BotBuilder AI</span>
           </Link>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-muted-foreground md:inline">{user?.email}</span>
+            <span className="hidden text-sm text-muted-foreground md:inline">
+              {profile?.full_name || "User"}
+            </span>
           </div>
         </div>
       </header>
