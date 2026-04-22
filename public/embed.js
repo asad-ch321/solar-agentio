@@ -117,6 +117,8 @@
       '<input id="bb-lead-name" type="text" maxlength="100" autocomplete="name" placeholder="Your name"/>' +
       '<label for="bb-lead-email">Email</label>' +
       '<input id="bb-lead-email" type="email" maxlength="255" autocomplete="email" placeholder="you@example.com"/>' +
+      '<label for="bb-lead-phone">Phone <span style="font-weight:400;opacity:.6">(optional)</span></label>' +
+      '<input id="bb-lead-phone" type="tel" maxlength="30" autocomplete="tel" placeholder="+1 555 0100"/>' +
       '<div class="bb-err" id="bb-lead-err"></div>' +
       '<button type="button" id="bb-lead-submit">Start chat</button>' +
     '</div>' +
@@ -135,6 +137,7 @@
   var leadEl = win.querySelector("#bb-lead");
   var leadNameEl = win.querySelector("#bb-lead-name");
   var leadEmailEl = win.querySelector("#bb-lead-email");
+  var leadPhoneEl = win.querySelector("#bb-lead-phone");
   var leadErrEl = win.querySelector("#bb-lead-err");
   var leadBtn = win.querySelector("#bb-lead-submit");
 
@@ -159,6 +162,7 @@
   leadBtn.addEventListener("click", function () {
     var name = (leadNameEl.value || "").trim();
     var email = (leadEmailEl.value || "").trim();
+    var phone = (leadPhoneEl.value || "").trim();
     leadErrEl.textContent = "";
     if (!name) { leadErrEl.textContent = "Please enter your name."; return; }
     if (!EMAIL_RE.test(email)) { leadErrEl.textContent = "Please enter a valid email."; return; }
@@ -167,7 +171,7 @@
     fetch(SUPABASE_URL + "/functions/v1/lead", {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
-      body: JSON.stringify({ chatbot_id: BOT_ID, name: name, email: email }),
+      body: JSON.stringify({ chatbot_id: BOT_ID, name: name, email: email, phone: phone || null }),
     })
       .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
       .then(function (res) {
