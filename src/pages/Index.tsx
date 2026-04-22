@@ -5,6 +5,7 @@ import { HowItWorks } from "@/components/landing/HowItWorks";
 import { Pricing } from "@/components/landing/Pricing";
 import { Testimonials } from "@/components/landing/Testimonials";
 import { Footer } from "@/components/landing/Footer";
+import { EmbedGuide } from "@/components/landing/EmbedGuide";
 
 const Index = () => (
   <div className="min-h-screen bg-background">
@@ -13,6 +14,7 @@ const Index = () => (
       <Hero />
       <Features />
       <HowItWorks />
+      <EmbedGuide />
       <Testimonials />
       <Pricing />
     </main>
