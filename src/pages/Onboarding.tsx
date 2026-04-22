@@ -4,6 +4,7 @@ import { Bot, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useProfile } from "@/hooks/useProfile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,7 @@ const HEARD_FROM = ["Google", "Facebook", "Friend", "Other"];
 
 const Onboarding = () => {
   const { user } = useAuth();
-  const { profile, loading, refreshProfile } = useProfile();
+  const { profile, loading, refreshProfile, setProfile } = useProfile();
   const navigate = useNavigate();
 
   const [businessName, setBusinessName] = useState("");
@@ -63,7 +64,7 @@ const Onboarding = () => {
     }
     setSubmitting(true);
     const completedAt = new Date().toISOString();
-    const payload = {
+    const payload: TablesUpdate<"profiles"> & { onboarding_completed: boolean } = {
       onboarded_at: completedAt,
       onboarding_completed: true,
     };
@@ -83,6 +84,14 @@ const Onboarding = () => {
       return;
     }
 
+    setProfile((current) =>
+      current
+        ? {
+            ...current,
+            ...payload,
+          }
+        : current,
+    );
     await refreshProfile();
     setSubmitting(false);
     toast.success(skip ? "You can update this later in Settings" : "Welcome aboard!");
