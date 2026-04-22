@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { chatbot_id, question } = await req.json().catch(() => ({}));
+    const { chatbot_id, question, history, visitor } = await req.json().catch(() => ({}));
     if (!chatbot_id || typeof chatbot_id !== "string") {
       return json({ error: "chatbot_id is required" }, 400);
     }
@@ -26,6 +26,26 @@ Deno.serve(async (req) => {
     if (question.length > 1000) {
       return json({ error: "Question too long (max 1000 chars)" }, 400);
     }
+
+    // Optional conversation history: array of { role: "user" | "assistant", content: string }
+    const safeHistory = Array.isArray(history)
+      ? history
+          .filter(
+            (m: any) =>
+              m &&
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.content === "string" &&
+              m.content.length > 0 &&
+              m.content.length <= 4000
+          )
+          .slice(-20)
+      : [];
+
+    // Optional visitor info captured so far during the conversation
+    const visitorName =
+      visitor && typeof visitor.name === "string" ? visitor.name.trim().slice(0, 100) : "";
+    const visitorEmail =
+      visitor && typeof visitor.email === "string" ? visitor.email.trim().slice(0, 255) : "";
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
