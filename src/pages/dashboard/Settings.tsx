@@ -221,6 +221,16 @@ const Settings = () => {
           </Button>
         </div>
 
+        <div className="rounded-xl border border-border bg-card p-6">
+          <h3 className="font-display text-lg font-semibold">Session</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sign out of your account on this device.
+          </p>
+          <Button variant="outline" className="mt-4" onClick={handleSignOut}>
+            <LogOut className="mr-2 h-4 w-4" /> Sign out
+          </Button>
+        </div>
+
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6">
           <h3 className="font-display text-lg font-semibold text-destructive">Danger zone</h3>
           <p className="mt-1 text-sm text-muted-foreground">
