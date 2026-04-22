@@ -302,10 +302,45 @@ const ChatbotDetail = () => {
               <Label>Welcome message</Label>
               <Input value={bot.welcome_message} onChange={(e) => setBot({ ...bot, welcome_message: e.target.value })} />
             </div>
-            <div className="space-y-2">
-              <Label>FAQ data</Label>
-              <Textarea rows={14} value={bot.faq_data} onChange={(e) => setBot({ ...bot, faq_data: e.target.value })} />
-              <p className="text-xs text-muted-foreground">The AI answers strictly from this content.</p>
+            <div className="space-y-3">
+              <Label htmlFor="site-url">
+                <span className="inline-flex items-center gap-2">
+                  <Globe className="h-4 w-4" /> Website URL (knowledge source)
+                </span>
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="site-url"
+                  type="url"
+                  placeholder="https://yourcompany.com"
+                  value={siteUrl}
+                  onChange={(e) => setSiteUrl(e.target.value)}
+                  disabled={crawling}
+                />
+                <Button type="button" onClick={retrain} disabled={crawling || !siteUrl.trim()}>
+                  {crawling ? (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Re-training…</>
+                  ) : (
+                    <><RefreshCw className="mr-2 h-4 w-4" /> Re-train AI</>
+                  )}
+                </Button>
+              </div>
+              {bot.crawl_status === "ready" && bot.faq_data ? (
+                <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
+                  <div>
+                    AI is trained on <span className="font-semibold">{bot.faq_data.length.toLocaleString()}</span> characters
+                    {bot.source_url ? <> from <span className="font-mono">{bot.source_url}</span></> : null}.
+                    {bot.last_crawled_at && (
+                      <> Last updated {new Date(bot.last_crawled_at).toLocaleString()}.</>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Enter your website URL and click <strong>Re-train AI</strong> to update what the chatbot knows.
+                </p>
+              )}
             </div>
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
