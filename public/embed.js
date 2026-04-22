@@ -21,12 +21,48 @@
 
   var APPEARANCE = {
     primary_color: "#1a3a8f",
-    theme: "light",
-    position: "bottom-right",
+    bubble_color: "#1a3a8f",
+    bubble_position: "bottom-right",
+    bubble_size: "medium",
+    bubble_icon_url: "",
+    header_bg: "#1a3a8f",
+    header_text_color: "#ffffff",
     header_text: "",
+    header_logo_url: "",
+    bot_avatar_url: "",
+    chat_bg: "#f8fafc",
+    user_bubble_color: "#1a3a8f",
+    bot_bubble_color: "#ffffff",
+    theme: "light",
+    font_family: "system",
+    show_branding: true,
   };
   var BOT_NAME = "";
   var BUSINESS_NAME = "";
+  var PLAN = "free";
+  var LEAD_FIELDS = [
+    { key: "name", label: "Full Name", enabled: true, required: true },
+    { key: "email", label: "Email Address", enabled: true, required: true },
+    { key: "phone", label: "Phone Number", enabled: true, required: false },
+  ];
+  var FONT_STACKS = {
+    system: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",
+    inter: "'Inter',-apple-system,BlinkMacSystemFont,sans-serif",
+    poppins: "'Poppins',-apple-system,BlinkMacSystemFont,sans-serif",
+    roboto: "'Roboto',-apple-system,BlinkMacSystemFont,sans-serif",
+    playfair: "'Playfair Display',Georgia,serif",
+  };
+  var BUBBLE_PX = { small: 48, medium: 60, large: 72 };
+  var FIELD_PROMPTS = {
+    name: function () { return "Before we start, I'd love to know who I'm talking to.\n\nWhat's your name?"; },
+    email: function (n) { return "Nice to meet you " + n + "!\n\nWhat's your email address?"; },
+    phone: function () { return "And your phone number? (optional — type 'skip' if you'd rather not)"; },
+    location: function () { return "Where are you located? (city or country)"; },
+    company: function () { return "What company are you with?"; },
+    job_title: function () { return "What's your job title?"; },
+    website: function () { return "Do you have a website? (paste the URL or type 'skip')"; },
+    custom: function () { return "One more quick question — could you share that with me?"; },
+  };
 
   function darken(hex, amt) {
     var c = hex.replace("#", "");
