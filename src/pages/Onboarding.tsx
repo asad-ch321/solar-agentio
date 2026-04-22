@@ -4,6 +4,7 @@ import { Bot, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useProfile } from "@/hooks/useProfile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,7 +63,7 @@ const Onboarding = () => {
       }
     }
     setSubmitting(true);
-    const payload: Record<string, unknown> = {
+    const payload: TablesUpdate<"profiles"> = {
       onboarded_at: new Date().toISOString(),
     };
     if (!skip) {
