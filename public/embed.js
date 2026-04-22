@@ -79,20 +79,30 @@
 
   function applyAppearance() {
     var P = APPEARANCE.primary_color || "#1a3a8f";
+    var BUB = APPEARANCE.bubble_color || P;
+    var USER_BG = APPEARANCE.user_bubble_color || P;
+    var BOT_BG = APPEARANCE.bot_bubble_color || "#ffffff";
+    var HEADER_BG = APPEARANCE.header_bg || P;
+    var HEADER_TXT = APPEARANCE.header_text_color || "#ffffff";
+    var CHAT_BG = APPEARANCE.chat_bg || "#f8fafc";
+    var FONT = FONT_STACKS[APPEARANCE.font_family] || FONT_STACKS.system;
+    var SIZE = BUBBLE_PX[APPEARANCE.bubble_size] || 60;
     var P_DARK = darken(P, 30);
+    var BUB_DARK = darken(BUB, 30);
     var dark = APPEARANCE.theme === "dark";
-    var pos = APPEARANCE.position || "bottom-right";
+    var pos = APPEARANCE.bubble_position || APPEARANCE.position || "bottom-right";
     var posBubble = pos === "bottom-left"
       ? "bottom:20px;left:20px;right:auto"
       : "bottom:20px;right:20px;left:auto";
+    var winOffset = (SIZE + 32) + "px";
     var posWin = pos === "bottom-left"
-      ? "bottom:92px;left:20px;right:auto"
-      : "bottom:92px;right:20px;left:auto";
+      ? "bottom:" + winOffset + ";left:20px;right:auto"
+      : "bottom:" + winOffset + ";right:20px;left:auto";
 
     var winBg = dark ? "#0f172a" : "#fff";
     var winText = dark ? "#e2e8f0" : "#0f172a";
-    var msgsBg = dark ? "#020617" : "#f8fafc";
-    var botBg = dark ? "#1e293b" : "#fff";
+    var msgsBg = CHAT_BG;
+    var botBg = BOT_BG;
     var botBorder = dark ? "#334155" : "#e5e7eb";
     var inputBg = dark ? "#1e293b" : "#fff";
     var inputBorder = dark ? "#334155" : "#e5e7eb";
@@ -100,33 +110,54 @@
     var footerBorder = dark ? "#1e293b" : "#f1f5f9";
 
     var css =
-      "#bb-bubble{position:fixed;" + posBubble + ";width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg," + P + "," + P_DARK + ");box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2147483646;border:none;transition:transform .2s}" +
+      "#bb-bubble{position:fixed;" + posBubble + ";width:" + SIZE + "px;height:" + SIZE + "px;border-radius:50%;background:linear-gradient(135deg," + BUB + "," + BUB_DARK + ");box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2147483646;border:none;transition:transform .2s;overflow:hidden}" +
       "#bb-bubble:hover{transform:scale(1.06)}" +
-      "#bb-bubble svg{width:28px;height:28px;color:#fff}" +
-      "#bb-window{position:fixed;" + posWin + ";width:360px;max-width:calc(100vw - 40px);height:520px;max-height:calc(100vh - 120px);background:" + winBg + ";color:" + winText + ";border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);z-index:2147483647;display:none;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;border:1px solid " + botBorder + "}" +
+      "#bb-bubble svg{width:" + Math.round(SIZE * 0.5) + "px;height:" + Math.round(SIZE * 0.5) + "px;color:#fff}" +
+      "#bb-bubble img{width:60%;height:60%;border-radius:50%;object-fit:cover}" +
+      "#bb-window{position:fixed;" + posWin + ";width:360px;max-width:calc(100vw - 40px);height:520px;max-height:calc(100vh - 120px);background:" + winBg + ";color:" + winText + ";border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);z-index:2147483647;display:none;flex-direction:column;overflow:hidden;font-family:" + FONT + ";border:1px solid " + botBorder + "}" +
       "#bb-window.open{display:flex}" +
-      "#bb-header{background:linear-gradient(135deg," + P + "," + P_DARK + ");color:#fff;padding:16px;display:flex;align-items:center;justify-content:space-between}" +
-      "#bb-header h3{margin:0;font-size:15px;font-weight:600}" +
-      "#bb-close{background:transparent;border:none;color:#fff;cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:6px}" +
+      "#bb-header{background:" + HEADER_BG + ";color:" + HEADER_TXT + ";padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}" +
+      "#bb-header-left{display:flex;align-items:center;gap:10px;overflow:hidden;flex:1}" +
+      "#bb-header-logo{width:28px;height:28px;border-radius:6px;object-fit:cover;background:rgba(255,255,255,.2);flex-shrink:0}" +
+      "#bb-header h3{margin:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      "#bb-close{background:transparent;border:none;color:" + HEADER_TXT + ";cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:6px}" +
       "#bb-close:hover{background:rgba(255,255,255,.15)}" +
       "#bb-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:" + msgsBg + "}" +
-      ".bb-msg{max-width:80%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}" +
-      ".bb-bot{background:" + botBg + ";color:" + winText + ";align-self:flex-start;border:1px solid " + botBorder + ";border-bottom-left-radius:4px}" +
-      ".bb-user{background:" + P + ";color:#fff;align-self:flex-end;border-bottom-right-radius:4px}" +
+      ".bb-row{display:flex;align-items:flex-end;gap:6px;max-width:100%}" +
+      ".bb-row.user{justify-content:flex-end}" +
+      ".bb-avatar{width:24px;height:24px;border-radius:50%;flex-shrink:0;object-fit:cover;background:" + BUB + "}" +
+      ".bb-msg{max-width:78%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}" +
+      ".bb-bot{background:" + botBg + ";color:" + winText + ";border:1px solid " + botBorder + ";border-bottom-left-radius:4px}" +
+      ".bb-user{background:" + USER_BG + ";color:#fff;border-bottom-right-radius:4px}" +
       ".bb-typing{display:inline-flex;gap:4px;padding:4px 0}" +
       ".bb-typing span{width:6px;height:6px;background:#94a3b8;border-radius:50%;animation:bb-bounce 1.2s infinite}" +
       ".bb-typing span:nth-child(2){animation-delay:.15s}.bb-typing span:nth-child(3){animation-delay:.3s}" +
       "@keyframes bb-bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}" +
       "#bb-form{display:flex;gap:8px;padding:12px;border-top:1px solid " + botBorder + ";background:" + winBg + "}" +
       "#bb-input{flex:1;padding:10px 12px;border:1px solid " + inputBorder + ";background:" + inputBg + ";color:" + winText + ";border-radius:10px;font-size:14px;font-family:inherit;outline:none}" +
-      "#bb-input:focus{border-color:" + P + "}" +
-      "#bb-send{background:" + P + ";color:#fff;border:none;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer;font-size:14px}" +
+      "#bb-input:focus{border-color:" + BUB + "}" +
+      "#bb-send{background:" + BUB + ";color:#fff;border:none;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer;font-size:14px}" +
       "#bb-send:disabled{opacity:.5;cursor:not-allowed}" +
       "#bb-footer{padding:6px;text-align:center;font-size:11px;color:" + footerColor + ";background:" + winBg + ";border-top:1px solid " + footerBorder + "}" +
       "#bb-footer a{color:" + footerColor + ";text-decoration:none}";
     styleEl.textContent = css;
+
+    // Update bubble icon if a custom one is set
+    if (bubble) {
+      if (APPEARANCE.bubble_icon_url) {
+        bubble.innerHTML = '<img src="' + APPEARANCE.bubble_icon_url + '" alt="Open chat"/>';
+      } else if (bubble.querySelector("img")) {
+        bubble.innerHTML = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>';
+      }
+    }
+
+    // Toggle footer (branding) visibility — Free always shows it, Pro can hide
+    var footer = document.getElementById("bb-footer");
+    if (footer) {
+      var showBranding = PLAN === "pro" ? APPEARANCE.show_branding !== false : true;
+      footer.style.display = showBranding ? "block" : "none";
+    }
   }
-  applyAppearance();
 
   // ---------- DOM ----------
   var bubble = document.createElement("button");
