@@ -140,7 +140,10 @@ export type Database = {
           created_at: string
           credits_used: number
           email: string
+          full_name: string | null
           id: string
+          location: string | null
+          phone: string | null
           plan: string
           trial_start_date: string | null
           updated_at: string
@@ -149,7 +152,10 @@ export type Database = {
           created_at?: string
           credits_used?: number
           email: string
+          full_name?: string | null
           id: string
+          location?: string | null
+          phone?: string | null
           plan?: string
           trial_start_date?: string | null
           updated_at?: string
@@ -158,7 +164,10 @@ export type Database = {
           created_at?: string
           credits_used?: number
           email?: string
+          full_name?: string | null
           id?: string
+          location?: string | null
+          phone?: string | null
           plan?: string
           trial_start_date?: string | null
           updated_at?: string
