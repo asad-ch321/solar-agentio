@@ -1,17 +1,10 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bot, CreditCard, LayoutDashboard, LogOut, Plus, Settings, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Link, useLocation } from "react-router-dom";
+import { Bot, CreditCard, LayoutDashboard, Plus, Settings, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 
 export const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
-  const { signOut, user } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const location = useLocation();
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate("/");
-  };
 
   const navItem = (to: string, label: string, Icon: typeof LayoutDashboard) => {
     const active = location.pathname === to;
@@ -40,9 +33,6 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
           </Link>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground md:inline">{user?.email}</span>
-            <Button variant="ghost" size="sm" onClick={handleSignOut}>
-              <LogOut className="mr-2 h-4 w-4" /> Sign out
-            </Button>
           </div>
         </div>
       </header>

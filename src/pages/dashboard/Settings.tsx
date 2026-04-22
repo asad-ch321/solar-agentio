@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Save, Trash2, KeyRound } from "lucide-react";
+import { Loader2, LogOut, Save, Trash2, KeyRound } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,11 @@ const Settings = () => {
     setSavingProfile(false);
     if (error) toast.error(error.message);
     else toast.success("Profile updated.");
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
   };
 
   const updateEmail = async (e: React.FormEvent) => {
