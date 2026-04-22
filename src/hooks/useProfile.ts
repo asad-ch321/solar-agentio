@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -17,26 +17,47 @@ export type Profile = {
   website_url: string | null;
   heard_from: string | null;
   onboarded_at: string | null;
+  onboarding_completed: boolean;
 };
 
 export const useProfile = () => {
-  const { user } = useAuth();
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, loading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
+  const queryKey = ["profile", user?.id];
 
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    (async () => {
-      const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
-      if (active) {
-        setProfile(data as Profile | null);
-        setLoading(false);
+  const { data: profile, isLoading, refetch } = useQuery({
+    queryKey,
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user!.id)
+        .maybeSingle();
+
+      if (error) {
+        throw error;
       }
-    })();
-    return () => { active = false; };
-  }, [user]);
+
+      return data as Profile | null;
+    },
+  });
+
+  const setProfile = (next: Profile | null | ((current: Profile | null) => Profile | null)) => {
+    queryClient.setQueryData<Profile | null>(queryKey, (current) =>
+      typeof next === "function"
+        ? (next as (current: Profile | null) => Profile | null)(current ?? null)
+        : next,
+    );
+  };
 
   const creditLimit = profile?.plan === "pro" ? 5000 : 100;
-  return { profile, loading, creditLimit };
+
+  return {
+    profile: profile ?? null,
+    loading: authLoading || (Boolean(user) && isLoading),
+    creditLimit,
+    refreshProfile: refetch,
+    setProfile,
+  };
 };

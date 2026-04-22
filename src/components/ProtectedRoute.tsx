@@ -13,6 +13,7 @@ export const ProtectedRoute = ({
   const { user, loading } = useAuth();
   const { profile, loading: profileLoading } = useProfile();
   const location = useLocation();
+  const onboardingCompleted = Boolean(profile?.onboarding_completed || profile?.onboarded_at);
 
   if (loading || (user && profileLoading)) {
     return (
@@ -24,7 +25,7 @@ export const ProtectedRoute = ({
 
   if (!user) return <Navigate to="/auth" replace />;
 
-  if (requireOnboarding && profile && !profile.onboarded_at && location.pathname !== "/onboarding") {
+  if (requireOnboarding && profile && !onboardingCompleted && location.pathname !== "/onboarding") {
     return <Navigate to="/onboarding" replace />;
   }
 

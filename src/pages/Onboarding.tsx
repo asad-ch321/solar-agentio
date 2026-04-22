@@ -4,7 +4,6 @@ import { Bot, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useProfile } from "@/hooks/useProfile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +31,7 @@ const HEARD_FROM = ["Google", "Facebook", "Friend", "Other"];
 
 const Onboarding = () => {
   const { user } = useAuth();
-  const { profile, loading } = useProfile();
+  const { profile, loading, refreshProfile } = useProfile();
   const navigate = useNavigate();
 
   const [businessName, setBusinessName] = useState("");
@@ -45,7 +44,7 @@ const Onboarding = () => {
 
   // If already onboarded, bounce to dashboard
   useEffect(() => {
-    if (!loading && profile?.onboarded_at) {
+    if (!loading && (profile?.onboarding_completed || profile?.onboarded_at)) {
       navigate("/dashboard", { replace: true });
     }
   }, [loading, profile, navigate]);
@@ -63,8 +62,10 @@ const Onboarding = () => {
       }
     }
     setSubmitting(true);
-    const payload: TablesUpdate<"profiles"> = {
-      onboarded_at: new Date().toISOString(),
+    const completedAt = new Date().toISOString();
+    const payload = {
+      onboarded_at: completedAt,
+      onboarding_completed: true,
     };
     if (!skip) {
       payload.business_name = businessName.trim();
@@ -74,15 +75,16 @@ const Onboarding = () => {
       if (location.trim()) payload.location = location.trim();
       if (heardFrom) payload.heard_from = heardFrom;
     }
-    const { error } = await supabase
-      .from("profiles")
-      .update(payload)
-      .eq("id", user.id);
-    setSubmitting(false);
+    const { error } = await supabase.from("profiles").update(payload as never).eq("id", user.id);
+
     if (error) {
+      setSubmitting(false);
       toast.error(error.message);
       return;
     }
+
+    await refreshProfile();
+    setSubmitting(false);
     toast.success(skip ? "You can update this later in Settings" : "Welcome aboard!");
     navigate("/dashboard", { replace: true });
   };
