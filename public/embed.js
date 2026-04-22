@@ -6,11 +6,10 @@
   })();
   var BOT_ID = script.getAttribute("data-bot-id");
   if (!BOT_ID) {
-    console.error("[BotBuilder] data-bot-id is required");
+    console.error("[CrawlBot] data-bot-id is required");
     return;
   }
 
-  // Detect API base from script src
   var SCRIPT_SRC = script.src || "";
   var ORIGIN = SCRIPT_SRC ? new URL(SCRIPT_SRC).origin : window.location.origin;
   var SUPABASE_URL = "https://lmocaczewncwpamyrdwq.supabase.co";
@@ -20,13 +19,14 @@
     "Authorization": "Bearer " + SUPABASE_ANON_KEY,
   };
 
-  // Defaults; overridden by appearance from bot-config
   var APPEARANCE = {
     primary_color: "#1a3a8f",
     theme: "light",
     position: "bottom-right",
     header_text: "",
   };
+  var BOT_NAME = "";
+  var WELCOME = "";
 
   function darken(hex, amt) {
     var c = hex.replace("#", "");
@@ -62,7 +62,6 @@
     var inputBorder = dark ? "#334155" : "#e5e7eb";
     var footerColor = dark ? "#64748b" : "#94a3b8";
     var footerBorder = dark ? "#1e293b" : "#f1f5f9";
-    var leadParaColor = dark ? "#94a3b8" : "#475569";
 
     var css =
       "#bb-bubble{position:fixed;" + posBubble + ";width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg," + P + "," + P_DARK + ");box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2147483646;border:none;transition:transform .2s}" +
@@ -78,14 +77,6 @@
       ".bb-msg{max-width:80%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}" +
       ".bb-bot{background:" + botBg + ";color:" + winText + ";align-self:flex-start;border:1px solid " + botBorder + ";border-bottom-left-radius:4px}" +
       ".bb-user{background:" + P + ";color:#fff;align-self:flex-end;border-bottom-right-radius:4px}" +
-      "#bb-lead{padding:16px;background:" + winBg + ";border-bottom:1px solid " + botBorder + "}" +
-      "#bb-lead p{margin:0 0 12px;font-size:13px;color:" + leadParaColor + ";line-height:1.4}" +
-      "#bb-lead label{display:block;font-size:12px;font-weight:600;color:" + winText + ";margin:8px 0 4px}" +
-      "#bb-lead input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid " + inputBorder + ";background:" + inputBg + ";color:" + winText + ";border-radius:8px;font-size:14px;font-family:inherit;outline:none}" +
-      "#bb-lead input:focus{border-color:" + P + "}" +
-      "#bb-lead button{margin-top:12px;width:100%;background:" + P + ";color:#fff;border:none;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;font-size:14px}" +
-      "#bb-lead button:disabled{opacity:.6;cursor:not-allowed}" +
-      "#bb-lead .bb-err{color:#dc2626;font-size:12px;margin-top:6px;min-height:14px}" +
       ".bb-typing{display:inline-flex;gap:4px;padding:4px 0}" +
       ".bb-typing span{width:6px;height:6px;background:#94a3b8;border-radius:50%;animation:bb-bounce 1.2s infinite}" +
       ".bb-typing span:nth-child(2){animation-delay:.15s}.bb-typing span:nth-child(3){animation-delay:.3s}" +
@@ -111,19 +102,8 @@
   win.id = "bb-window";
   win.innerHTML =
     '<div id="bb-header"><h3 id="bb-title">Chat</h3><button id="bb-close" aria-label="Close">×</button></div>' +
-    '<div id="bb-lead" style="display:none">' +
-      '<p>Hi! Please share a few details so we can assist you better.</p>' +
-      '<label for="bb-lead-name">Name</label>' +
-      '<input id="bb-lead-name" type="text" maxlength="100" autocomplete="name" placeholder="Your name"/>' +
-      '<label for="bb-lead-email">Email</label>' +
-      '<input id="bb-lead-email" type="email" maxlength="255" autocomplete="email" placeholder="you@example.com"/>' +
-      '<label for="bb-lead-phone">Phone <span style="font-weight:400;opacity:.6">(optional)</span></label>' +
-      '<input id="bb-lead-phone" type="tel" maxlength="30" autocomplete="tel" placeholder="+1 555 0100"/>' +
-      '<div class="bb-err" id="bb-lead-err"></div>' +
-      '<button type="button" id="bb-lead-submit">Start chat</button>' +
-    '</div>' +
     '<div id="bb-msgs"></div>' +
-    '<form id="bb-form"><input id="bb-input" placeholder="Type a message…" autocomplete="off" maxlength="1000"/><button id="bb-send" type="submit">Send</button></form>' +
+    '<form id="bb-form"><input id="bb-input" placeholder="Type your message…" autocomplete="off" maxlength="1000"/><button id="bb-send" type="submit">Send</button></form>' +
     '<div id="bb-footer">Powered by <a href="' + ORIGIN + '" target="_blank" rel="noopener">CrawlBot AI</a></div>';
 
   document.body.appendChild(bubble);
@@ -134,78 +114,44 @@
   var formEl = win.querySelector("#bb-form");
   var inputEl = win.querySelector("#bb-input");
   var sendBtn = win.querySelector("#bb-send");
-  var leadEl = win.querySelector("#bb-lead");
-  var leadNameEl = win.querySelector("#bb-lead-name");
-  var leadEmailEl = win.querySelector("#bb-lead-email");
-  var leadPhoneEl = win.querySelector("#bb-lead-phone");
-  var leadErrEl = win.querySelector("#bb-lead-err");
-  var leadBtn = win.querySelector("#bb-lead-submit");
 
-  // Persist lead-captured state per bot in localStorage
-  var LEAD_KEY = "bb-lead-" + BOT_ID;
-  var leadCaptured = false;
-  try { leadCaptured = localStorage.getItem(LEAD_KEY) === "1"; } catch (e) {}
+  // ---------- conversational state ----------
+  var EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+  var PHONE_RE = /(\+?\d[\d\s().-]{7,}\d)/;
 
-  // Track the last unanswered question so we can attach it to a follow-up lead.
-  var pendingUnanswered = "";
-  var followupMode = false;
+  var STATE_KEY = "bb-state-" + BOT_ID;
+  var state = { name: "", email: "", phone: "", leadSaved: false, pendingUnanswered: "" };
+  try {
+    var saved = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
+    if (saved && typeof saved === "object") state = Object.assign(state, saved);
+  } catch (e) {}
+  function persist() { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {} }
 
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var history = []; // [{role, content}]
 
-  function showChatUI() {
-    leadEl.style.display = "none";
-    msgsEl.style.display = "flex";
-    formEl.style.display = "flex";
-  }
-  function showLeadUI() {
-    leadEl.style.display = "block";
-    msgsEl.style.display = "none";
-    formEl.style.display = "none";
-  }
-
-  leadBtn.addEventListener("click", function () {
-    var name = (leadNameEl.value || "").trim();
-    var email = (leadEmailEl.value || "").trim();
-    var phone = (leadPhoneEl.value || "").trim();
-    leadErrEl.textContent = "";
-    if (!name) { leadErrEl.textContent = "Please enter your name."; return; }
-    if (!EMAIL_RE.test(email)) { leadErrEl.textContent = "Please enter a valid email."; return; }
-    leadBtn.disabled = true;
-    leadBtn.textContent = "Saving…";
-    var payload = { chatbot_id: BOT_ID, name: name, email: email, phone: phone || null };
-    if (followupMode && pendingUnanswered) {
-      payload.unanswered_question = pendingUnanswered;
-      payload.needs_followup = true;
+  function extractName(text) {
+    var t = text.trim();
+    if (!t) return null;
+    var patterns = [
+      /\bmy name(?:'s| is)\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
+      /\bi(?:'m| am)\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
+      /\bcall me\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
+      /\bthis is\s+([A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2})/i,
+    ];
+    for (var i = 0; i < patterns.length; i++) {
+      var m = t.match(patterns[i]);
+      if (m) return cleanName(m[1]);
     }
-    fetch(SUPABASE_URL + "/functions/v1/lead", {
-      method: "POST",
-      headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
-      body: JSON.stringify(payload),
-    })
-      .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
-      .then(function (res) {
-        if (res.status >= 200 && res.status < 300) {
-          try { localStorage.setItem(LEAD_KEY, "1"); } catch (e) {}
-          leadCaptured = true;
-          showChatUI();
-          if (followupMode) {
-            addMsg("Thanks " + name + "! Our team will reach out to you shortly about your question.", "bot");
-            followupMode = false;
-            pendingUnanswered = "";
-          } else {
-            loadGreeting();
-          }
-          setTimeout(function () { inputEl.focus(); }, 50);
-        } else {
-          leadErrEl.textContent = (res.body && res.body.error) || "Could not save. Please try again.";
-        }
-      })
-      .catch(function () { leadErrEl.textContent = "Network error. Please try again."; })
-      .finally(function () {
-        leadBtn.disabled = false;
-        leadBtn.textContent = "Start chat";
-      });
-  });
+    if (/^[A-Za-z][A-Za-z'’\-]{1,30}(?:\s+[A-Za-z][A-Za-z'’\-]{1,30}){0,2}[.!]?$/.test(t)) {
+      return cleanName(t.replace(/[.!]+$/, ""));
+    }
+    return null;
+  }
+  function cleanName(s) {
+    return s.trim().split(/\s+/).map(function (w) {
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    }).join(" ").slice(0, 100);
+  }
 
   function addMsg(text, who) {
     var d = document.createElement("div");
@@ -213,6 +159,8 @@
     d.textContent = text;
     msgsEl.appendChild(d);
     msgsEl.scrollTop = msgsEl.scrollHeight;
+    history.push({ role: who === "user" ? "user" : "assistant", content: text });
+    if (history.length > 30) history = history.slice(-30);
     return d;
   }
   function addTyping() {
@@ -224,11 +172,28 @@
     return d;
   }
 
+  function saveLead() {
+    if (state.leadSaved || !state.name || !state.email) return;
+    fetch(SUPABASE_URL + "/functions/v1/lead", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
+      body: JSON.stringify({
+        chatbot_id: BOT_ID,
+        name: state.name,
+        email: state.email,
+        phone: state.phone || null,
+        unanswered_question: state.pendingUnanswered || null,
+        needs_followup: !!state.pendingUnanswered,
+      }),
+    })
+      .then(function (r) {
+        if (r.ok) { state.leadSaved = true; persist(); }
+      })
+      .catch(function () {});
+  }
+
   var booted = false;
-  var greetingLoaded = false;
-  function loadGreeting() {
-    if (greetingLoaded) return;
-    greetingLoaded = true;
+  function loadConfigAndGreet() {
     fetch(SUPABASE_URL + "/functions/v1/bot-config?id=" + encodeURIComponent(BOT_ID), {
       headers: AUTH_HEADERS,
     })
@@ -239,10 +204,17 @@
             APPEARANCE = Object.assign(APPEARANCE, cfg.appearance);
             applyAppearance();
           }
+          BOT_NAME = cfg.name || "";
+          WELCOME = cfg.welcome_message || "";
           var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name || "Chat";
           titleEl.textContent = headerText;
         }
-        addMsg(cfg && cfg.welcome_message ? cfg.welcome_message : "Hi! How can I help?", "bot");
+        var opener = (WELCOME && WELCOME.trim()) ||
+          ("Hi there! 👋 Welcome" + (BOT_NAME ? " to " + BOT_NAME : "") + ". I'm here to help you today!");
+        var greeting = state.name
+          ? "Welcome back" + (state.name ? ", " + state.name : "") + "! 👋 What can I help you with today?"
+          : opener + "\n\nMay I know your name?";
+        addMsg(greeting, "bot");
       })
       .catch(function () {
         addMsg("Hi! How can I help?", "bot");
@@ -254,40 +226,14 @@
     bubble.style.display = "none";
     if (!booted) {
       booted = true;
-      // Fetch title up front (works whether or not we capture a lead first)
-      fetch(SUPABASE_URL + "/functions/v1/bot-config?id=" + encodeURIComponent(BOT_ID), {
-        headers: AUTH_HEADERS,
-      })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (cfg) {
-          if (!cfg) return;
-          if (cfg.appearance) {
-            APPEARANCE = Object.assign(APPEARANCE, cfg.appearance);
-            applyAppearance();
-          }
-          var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name;
-          if (headerText) titleEl.textContent = headerText;
-        })
-        .catch(function () {});
-
-      if (leadCaptured) {
-        showChatUI();
-        loadGreeting();
-      } else {
-        showLeadUI();
-      }
+      loadConfigAndGreet();
     }
-    if (leadCaptured) {
-      setTimeout(function () { inputEl.focus(); }, 50);
-    } else {
-      setTimeout(function () { leadNameEl.focus(); }, 50);
-    }
+    setTimeout(function () { inputEl.focus(); }, 50);
   }
   function close() {
     win.classList.remove("open");
     bubble.style.display = "flex";
   }
-
   bubble.addEventListener("click", open);
   win.querySelector("#bb-close").addEventListener("click", close);
 
@@ -295,15 +241,43 @@
     e.preventDefault();
     var q = inputEl.value.trim();
     if (!q || sendBtn.disabled) return;
+
+    // Capture visitor info naturally from this turn
+    if (!state.name) {
+      var n = extractName(q);
+      if (n) state.name = n;
+    }
+    if (!state.email) {
+      var em = q.match(EMAIL_RE);
+      if (em) state.email = em[0].toLowerCase();
+    }
+    if (!state.phone) {
+      var ph = q.match(PHONE_RE);
+      if (ph) state.phone = ph[0].trim();
+    }
+    persist();
+
     addMsg(q, "user");
     inputEl.value = "";
     sendBtn.disabled = true;
     var typing = addTyping();
 
+    // Save the lead silently the moment we have name + email
+    saveLead();
+
+    var payloadHistory = history.slice(0, -1).map(function (m) {
+      return { role: m.role, content: m.content };
+    });
+
     fetch(SUPABASE_URL + "/functions/v1/chat", {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
-      body: JSON.stringify({ chatbot_id: BOT_ID, question: q }),
+      body: JSON.stringify({
+        chatbot_id: BOT_ID,
+        question: q,
+        history: payloadHistory,
+        visitor: { name: state.name, email: state.email },
+      }),
     })
       .then(function (r) {
         return r.json().then(function (body) { return { status: r.status, body: body }; });
@@ -317,20 +291,13 @@
         } else if (!res.body || res.body.error) {
           addMsg(res.body && res.body.message ? res.body.message : "Sorry, something went wrong.", "bot");
         } else {
-          addMsg(res.body.answer || "I'd love to help you better! Let me connect you with our team.", "bot");
-          if (res.body.needs_lead) {
-            // Switch to follow-up lead capture
-            pendingUnanswered = q;
-            followupMode = true;
-            // Pre-fill nothing; just show the form
-            leadErrEl.textContent = "";
-            leadBtn.textContent = "Connect with team";
-            // Replace the intro text for follow-up mode
-            var intro = leadEl.querySelector("p");
-            if (intro) intro.textContent = "Share your contact info and our team will follow up.";
-            showLeadUI();
-            setTimeout(function () { leadNameEl.focus(); }, 50);
+          addMsg(res.body.answer || "Let me connect you with our team.", "bot");
+          if (res.body.needs_lead && !state.pendingUnanswered) {
+            state.pendingUnanswered = q;
+            persist();
           }
+          // Try saving lead again after the bot reply (visitor may have just shared email)
+          saveLead();
         }
       })
       .catch(function () {
