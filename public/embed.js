@@ -185,18 +185,23 @@
 
   // ---------- conversational state ----------
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-  var PHASE = "ask_name"; // ask_name -> ask_email -> ask_phone -> chat
   var STATE_KEY = "bb-state-" + BOT_ID;
-  var visitor = { name: "", email: "", phone: "", leadSaved: false };
+  // stepIdx: -1 = chatting, otherwise index into enabled lead fields
+  var stepIdx = 0;
+  var collected = {};
+  var visitor = { collected: {}, leadSaved: false };
   try {
     var saved = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
     if (saved && typeof saved === "object") {
       visitor = Object.assign(visitor, saved);
+      collected = visitor.collected || {};
     }
   } catch (e) {}
-  if (visitor.name && visitor.email) PHASE = "chat";
 
-  function persist() { try { localStorage.setItem(STATE_KEY, JSON.stringify(visitor)); } catch (e) {} }
+  function persist() {
+    visitor.collected = collected;
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(visitor)); } catch (e) {}
+  }
 
   var history = []; // [{role, content}]
 
@@ -207,63 +212,87 @@
   }
   function firstName(s) { return s ? s.split(/\s+/)[0] : ""; }
 
+  function enabledFields() {
+    return LEAD_FIELDS.filter(function (f) { return f.enabled; });
+  }
+  function currentField() {
+    var arr = enabledFields();
+    return stepIdx >= 0 && stepIdx < arr.length ? arr[stepIdx] : null;
+  }
   function setInputAttrs() {
+    var f = currentField();
+    if (!f) {
+      inputEl.placeholder = "Type your message…";
+      inputEl.type = "text"; inputEl.autocomplete = "off"; return;
+    }
     inputEl.placeholder =
-      PHASE === "ask_name" ? "Type your name…" :
-      PHASE === "ask_email" ? "you@example.com" :
-      PHASE === "ask_phone" ? "+1 555 0100 or 'skip'" :
-      "Type your message…";
-    inputEl.type =
-      PHASE === "ask_email" ? "email" :
-      PHASE === "ask_phone" ? "tel" : "text";
-    inputEl.autocomplete =
-      PHASE === "ask_name" ? "name" :
-      PHASE === "ask_email" ? "email" :
-      PHASE === "ask_phone" ? "tel" : "off";
+      f.key === "name" ? "Type your name…" :
+      f.key === "email" ? "you@example.com" :
+      f.key === "phone" ? "+1 555 0100" :
+      ("Type your " + (f.label || f.key).toLowerCase() + (f.required ? "" : " (or 'skip')"));
+    inputEl.type = f.key === "email" ? "email" : f.key === "phone" ? "tel" : "text";
+    inputEl.autocomplete = f.key === "name" ? "name" : f.key === "email" ? "email" : f.key === "phone" ? "tel" : "off";
   }
 
   function addMsg(text, who) {
+    var row = document.createElement("div");
+    row.className = "bb-row " + (who === "user" ? "user" : "bot");
+    if (who !== "user" && APPEARANCE.bot_avatar_url) {
+      var av = document.createElement("img");
+      av.className = "bb-avatar"; av.src = APPEARANCE.bot_avatar_url; av.alt = "";
+      row.appendChild(av);
+    }
     var d = document.createElement("div");
     d.className = "bb-msg " + (who === "user" ? "bb-user" : "bb-bot");
     d.textContent = text;
-    msgsEl.appendChild(d);
+    row.appendChild(d);
+    msgsEl.appendChild(row);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     history.push({ role: who === "user" ? "user" : "assistant", content: text });
     if (history.length > 30) history = history.slice(-30);
     return d;
   }
   function addTyping() {
+    var row = document.createElement("div");
+    row.className = "bb-row bot";
     var d = document.createElement("div");
     d.className = "bb-msg bb-bot";
     d.innerHTML = '<div class="bb-typing"><span></span><span></span><span></span></div>';
-    msgsEl.appendChild(d);
+    row.appendChild(d);
+    msgsEl.appendChild(row);
     msgsEl.scrollTop = msgsEl.scrollHeight;
-    return d;
+    return row;
   }
 
   function saveLead(unanswered, needsFollowup) {
-    if (!visitor.name || !visitor.email) return Promise.resolve();
+    if (!collected.email) return Promise.resolve();
+    var extras = {};
+    Object.keys(collected).forEach(function (k) {
+      if (k !== "name" && k !== "email" && k !== "phone") extras[k] = collected[k];
+    });
     return fetch(SUPABASE_URL + "/functions/v1/lead", {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
       body: JSON.stringify({
         chatbot_id: BOT_ID,
-        name: visitor.name,
-        email: visitor.email,
-        phone: visitor.phone || null,
+        name: collected.name || "Visitor",
+        email: collected.email,
+        phone: collected.phone || null,
+        extras: extras,
         unanswered_question: unanswered || null,
         needs_followup: !!needsFollowup,
       }),
     })
-      .then(function (r) {
-        if (r.ok) { visitor.leadSaved = true; persist(); }
-      })
+      .then(function (r) { if (r.ok) { visitor.leadSaved = true; persist(); } })
       .catch(function () {});
   }
 
   function greetingText() {
-    return "Hi there! 👋 Welcome" + (BUSINESS_NAME ? " to " + BUSINESS_NAME : "") +
-      "!\n\nBefore we start, I'd love to know who I'm talking to.\n\nWhat's your name?";
+    var head = "Hi there! 👋 Welcome" + (BUSINESS_NAME ? " to " + BUSINESS_NAME : "") + "!";
+    var arr = enabledFields();
+    if (arr.length === 0) return head + "\n\nHow can I help you today?";
+    var first = arr[0];
+    return head + "\n\n" + (FIELD_PROMPTS[first.key] || FIELD_PROMPTS.custom)("");
   }
 
   var booted = false;
@@ -276,18 +305,32 @@
         if (cfg) {
           if (cfg.appearance) {
             APPEARANCE = Object.assign(APPEARANCE, cfg.appearance);
-            applyAppearance();
           }
+          if (cfg.lead_fields && cfg.lead_fields.length) LEAD_FIELDS = cfg.lead_fields;
+          if (cfg.plan) PLAN = cfg.plan;
           BOT_NAME = cfg.name || "";
           BUSINESS_NAME = cfg.business_name || cfg.name || "";
           var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name || "Chat";
           titleEl.textContent = headerText;
+          var logoEl = document.getElementById("bb-header-logo");
+          if (logoEl && APPEARANCE.header_logo_url) {
+            logoEl.src = APPEARANCE.header_logo_url;
+            logoEl.style.display = "block";
+          }
+          applyAppearance();
         }
-        if (PHASE === "chat" && visitor.name) {
-          addMsg("Welcome back, " + firstName(visitor.name) + "! 👋 How can I help you today?", "bot");
+        // Resume if we already have everything required
+        var allRequiredOk = enabledFields().every(function (f) {
+          if (!f.required) return true;
+          var key = f.key === "custom" ? (f.custom_id || f.label) : f.key;
+          return !!collected[key];
+        });
+        if (allRequiredOk && collected.email) {
+          stepIdx = -1;
+          addMsg("Welcome back" + (collected.name ? ", " + firstName(collected.name) : "") + "! 👋 How can I help you today?", "bot");
         } else {
+          stepIdx = enabledFields().length === 0 ? -1 : 0;
           addMsg(greetingText(), "bot");
-          PHASE = "ask_name";
         }
         setInputAttrs();
       })
@@ -313,44 +356,47 @@
   bubble.addEventListener("click", open);
   win.querySelector("#bb-close").addEventListener("click", close);
 
-  function handleIntake(text) {
-    if (PHASE === "ask_name") {
-      var n = cleanName(text);
-      if (!n || n.length < 2) {
-        addMsg("Could you share your name so I know what to call you? 😊", "bot");
-        return;
-      }
-      visitor.name = n; persist();
-      addMsg("Nice to meet you " + firstName(n) + "!\n\nWhat's your email address?", "bot");
-      PHASE = "ask_email";
-      setInputAttrs();
-      return;
-    }
-    if (PHASE === "ask_email") {
-      var e = text.trim().toLowerCase();
-      if (!EMAIL_RE.test(e)) {
-        addMsg("Hmm, that doesn't look like a valid email. Could you double-check it?", "bot");
-        return;
-      }
-      visitor.email = e; persist();
-      addMsg("And your phone number? (optional — just type *skip* if you'd rather not)", "bot");
-      PHASE = "ask_phone";
-      setInputAttrs();
-      return;
-    }
-    if (PHASE === "ask_phone") {
-      var raw = text.trim();
-      var phoneClean = /^skip$|^no$|^n\/a$/i.test(raw) ? "" : raw;
-      visitor.phone = phoneClean; persist();
+  function askNext() {
+    var arr = enabledFields();
+    if (stepIdx >= arr.length) {
       sendBtn.disabled = true;
       saveLead().finally(function () {
-        addMsg("Perfect! How can I help you today, " + firstName(visitor.name) + "? 😊", "bot");
-        PHASE = "chat";
+        addMsg("Perfect! How can I help you today" + (collected.name ? ", " + firstName(collected.name) : "") + "? 😊", "bot");
+        stepIdx = -1;
         setInputAttrs();
         sendBtn.disabled = false;
         inputEl.focus();
       });
+      return;
     }
+    var f = arr[stepIdx];
+    var fn = FIELD_PROMPTS[f.key] || FIELD_PROMPTS.custom;
+    addMsg(fn(firstName(collected.name || "")), "bot");
+    setInputAttrs();
+  }
+
+  function handleIntake(text) {
+    var f = currentField(); if (!f) return;
+    var val = text.trim();
+    var isSkip = /^(skip|no|n\/a)$/i.test(val);
+    if (!val || (isSkip && f.required)) {
+      addMsg("That's required to continue — could you share your " + f.label.toLowerCase() + "?", "bot");
+      return;
+    }
+    if (f.key === "name") {
+      var n = cleanName(val);
+      if (n.length < 2) { addMsg("Could you share your name so I know what to call you? 😊", "bot"); return; }
+      collected.name = n; persist(); stepIdx++; askNext(); return;
+    }
+    if (f.key === "email") {
+      var e = val.toLowerCase();
+      if (!EMAIL_RE.test(e)) { addMsg("Hmm, that doesn't look like a valid email. Could you double-check it?", "bot"); return; }
+      collected.email = e; persist(); stepIdx++; askNext(); return;
+    }
+    var key = f.key === "custom" ? (f.custom_id || f.label) : f.key;
+    collected[key] = isSkip && !f.required ? "" : val.slice(0, 200);
+    persist();
+    stepIdx++; askNext();
   }
 
   function handleChat(q) {
@@ -403,7 +449,7 @@
     if (!q || sendBtn.disabled) return;
     addMsg(q, "user");
     inputEl.value = "";
-    if (PHASE === "chat") handleChat(q);
+    if (stepIdx === -1) handleChat(q);
     else handleIntake(q);
   });
 })();
