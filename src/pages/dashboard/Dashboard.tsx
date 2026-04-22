@@ -19,6 +19,8 @@ import {
   YAxis,
 } from "recharts";
 
+const ensureArray = <T,>(value: T[] | null | undefined) => (Array.isArray(value) ? value : []);
+
 type Chatbot = {
   id: string;
   name: string;
@@ -34,22 +36,43 @@ const Dashboard = () => {
   const [messages, setMessages] = useState<{ chatbot_id: string; created_at: string }[]>([]);
   const [leadsCount, setLeadsCount] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user) return;
-    (async () => {
-      const { data: botData } = await supabase
-        .from("chatbots")
-        .select("id,name,welcome_message,is_active,created_at")
-        .order("created_at", { ascending: false });
-      const botList = (botData as Chatbot[]) ?? [];
-      setBots(botList);
+    if (!user) {
+      setLoading(false);
+      return;
+    }
 
-      const ids = botList.map((b) => b.id);
-      if (ids.length > 0) {
+    let active = true;
+
+    (async () => {
+      setLoading(true);
+      setLoadError(null);
+
+      try {
+        const { data: botData, error: botError } = await supabase
+          .from("chatbots")
+          .select("id,name,welcome_message,is_active,created_at")
+          .order("created_at", { ascending: false });
+
+        if (botError) throw botError;
+
+        const botList = ensureArray(botData as Chatbot[] | null | undefined);
+        if (!active) return;
+        setBots(botList);
+
+        const ids = botList.map((b) => b.id);
+        if (ids.length === 0) {
+          setMessages([]);
+          setLeadsCount({});
+          return;
+        }
+
         const since = new Date();
         since.setDate(since.getDate() - 30);
-        const [{ data: msgData }, { data: leadData }] = await Promise.all([
+
+        const [{ data: msgData, error: msgError }, { data: leadData, error: leadError }] = await Promise.all([
           supabase
             .from("messages")
             .select("chatbot_id,created_at")
@@ -57,15 +80,32 @@ const Dashboard = () => {
             .gte("created_at", since.toISOString()),
           supabase.from("leads").select("chatbot_id").in("chatbot_id", ids),
         ]);
-        setMessages((msgData as any[]) ?? []);
+
+        if (!active) return;
+        if (msgError) throw msgError;
+        if (leadError) throw leadError;
+
+        setMessages(ensureArray(msgData as { chatbot_id: string; created_at: string }[] | null | undefined));
         const counts: Record<string, number> = {};
-        ((leadData as any[]) ?? []).forEach((l) => {
-          counts[l.chatbot_id] = (counts[l.chatbot_id] ?? 0) + 1;
+        ensureArray(leadData as { chatbot_id: string }[] | null | undefined).forEach((lead) => {
+          counts[lead.chatbot_id] = (counts[lead.chatbot_id] ?? 0) + 1;
         });
         setLeadsCount(counts);
+      } catch (error) {
+        if (!active) return;
+        console.error("Failed to load dashboard data", error);
+        setBots([]);
+        setMessages([]);
+        setLeadsCount({});
+        setLoadError("We couldn't load your chatbot data right now.");
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     })();
+
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   const totalMessages30d = messages.length;
