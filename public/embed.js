@@ -38,6 +38,14 @@
     ".bb-msg{max-width:80%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}" +
     ".bb-bot{background:#fff;color:#0f172a;align-self:flex-start;border:1px solid #e5e7eb;border-bottom-left-radius:4px}" +
     ".bb-user{background:" + PRIMARY + ";color:#fff;align-self:flex-end;border-bottom-right-radius:4px}" +
+    "#bb-lead{padding:16px;background:#fff;border-bottom:1px solid #e5e7eb}" +
+    "#bb-lead p{margin:0 0 12px;font-size:13px;color:#475569;line-height:1.4}" +
+    "#bb-lead label{display:block;font-size:12px;font-weight:600;color:#0f172a;margin:8px 0 4px}" +
+    "#bb-lead input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;font-family:inherit;outline:none}" +
+    "#bb-lead input:focus{border-color:" + PRIMARY + "}" +
+    "#bb-lead button{margin-top:12px;width:100%;background:" + PRIMARY + ";color:#fff;border:none;border-radius:10px;padding:10px;font-weight:600;cursor:pointer;font-size:14px}" +
+    "#bb-lead button:disabled{opacity:.6;cursor:not-allowed}" +
+    "#bb-lead .bb-err{color:#dc2626;font-size:12px;margin-top:6px;min-height:14px}" +
     ".bb-typing{display:inline-flex;gap:4px;padding:4px 0}" +
     ".bb-typing span{width:6px;height:6px;background:#94a3b8;border-radius:50%;animation:bb-bounce 1.2s infinite}" +
     ".bb-typing span:nth-child(2){animation-delay:.15s}.bb-typing span:nth-child(3){animation-delay:.3s}" +
@@ -64,6 +72,15 @@
   win.id = "bb-window";
   win.innerHTML =
     '<div id="bb-header"><h3 id="bb-title">Chat</h3><button id="bb-close" aria-label="Close">×</button></div>' +
+    '<div id="bb-lead" style="display:none">' +
+      '<p>Hi! Please share a few details so we can assist you better.</p>' +
+      '<label for="bb-lead-name">Name</label>' +
+      '<input id="bb-lead-name" type="text" maxlength="100" autocomplete="name" placeholder="Your name"/>' +
+      '<label for="bb-lead-email">Email</label>' +
+      '<input id="bb-lead-email" type="email" maxlength="255" autocomplete="email" placeholder="you@example.com"/>' +
+      '<div class="bb-err" id="bb-lead-err"></div>' +
+      '<button type="button" id="bb-lead-submit">Start chat</button>' +
+    '</div>' +
     '<div id="bb-msgs"></div>' +
     '<form id="bb-form"><input id="bb-input" placeholder="Type a message…" autocomplete="off" maxlength="1000"/><button id="bb-send" type="submit">Send</button></form>' +
     '<div id="bb-footer">Powered by <a href="' + ORIGIN + '" target="_blank" rel="noopener">BotBuilder AI</a></div>';
@@ -76,6 +93,61 @@
   var formEl = win.querySelector("#bb-form");
   var inputEl = win.querySelector("#bb-input");
   var sendBtn = win.querySelector("#bb-send");
+  var leadEl = win.querySelector("#bb-lead");
+  var leadNameEl = win.querySelector("#bb-lead-name");
+  var leadEmailEl = win.querySelector("#bb-lead-email");
+  var leadErrEl = win.querySelector("#bb-lead-err");
+  var leadBtn = win.querySelector("#bb-lead-submit");
+
+  // Persist lead-captured state per bot in localStorage
+  var LEAD_KEY = "bb-lead-" + BOT_ID;
+  var leadCaptured = false;
+  try { leadCaptured = localStorage.getItem(LEAD_KEY) === "1"; } catch (e) {}
+
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function showChatUI() {
+    leadEl.style.display = "none";
+    msgsEl.style.display = "flex";
+    formEl.style.display = "flex";
+  }
+  function showLeadUI() {
+    leadEl.style.display = "block";
+    msgsEl.style.display = "none";
+    formEl.style.display = "none";
+  }
+
+  leadBtn.addEventListener("click", function () {
+    var name = (leadNameEl.value || "").trim();
+    var email = (leadEmailEl.value || "").trim();
+    leadErrEl.textContent = "";
+    if (!name) { leadErrEl.textContent = "Please enter your name."; return; }
+    if (!EMAIL_RE.test(email)) { leadErrEl.textContent = "Please enter a valid email."; return; }
+    leadBtn.disabled = true;
+    leadBtn.textContent = "Saving…";
+    fetch(SUPABASE_URL + "/functions/v1/lead", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
+      body: JSON.stringify({ chatbot_id: BOT_ID, name: name, email: email }),
+    })
+      .then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+      .then(function (res) {
+        if (res.status >= 200 && res.status < 300) {
+          try { localStorage.setItem(LEAD_KEY, "1"); } catch (e) {}
+          leadCaptured = true;
+          showChatUI();
+          loadGreeting();
+          setTimeout(function () { inputEl.focus(); }, 50);
+        } else {
+          leadErrEl.textContent = (res.body && res.body.error) || "Could not save. Please try again.";
+        }
+      })
+      .catch(function () { leadErrEl.textContent = "Network error. Please try again."; })
+      .finally(function () {
+        leadBtn.disabled = false;
+        leadBtn.textContent = "Start chat";
+      });
+  });
 
   function addMsg(text, who) {
     var d = document.createElement("div");
@@ -95,25 +167,48 @@
   }
 
   var booted = false;
+  var greetingLoaded = false;
+  function loadGreeting() {
+    if (greetingLoaded) return;
+    greetingLoaded = true;
+    fetch(SUPABASE_URL + "/functions/v1/bot-config?id=" + encodeURIComponent(BOT_ID), {
+      headers: AUTH_HEADERS,
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (cfg) {
+        if (cfg && cfg.name) titleEl.textContent = cfg.name;
+        addMsg(cfg && cfg.welcome_message ? cfg.welcome_message : "Hi! How can I help?", "bot");
+      })
+      .catch(function () {
+        addMsg("Hi! How can I help?", "bot");
+      });
+  }
+
   function open() {
     win.classList.add("open");
     bubble.style.display = "none";
     if (!booted) {
       booted = true;
-      // Fetch bot config for greeting + title
+      // Fetch title up front (works whether or not we capture a lead first)
       fetch(SUPABASE_URL + "/functions/v1/bot-config?id=" + encodeURIComponent(BOT_ID), {
         headers: AUTH_HEADERS,
       })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (cfg) {
-          if (cfg && cfg.name) titleEl.textContent = cfg.name;
-          addMsg(cfg && cfg.welcome_message ? cfg.welcome_message : "Hi! How can I help?", "bot");
-        })
-        .catch(function () {
-          addMsg("Hi! How can I help?", "bot");
-        });
+        .then(function (cfg) { if (cfg && cfg.name) titleEl.textContent = cfg.name; })
+        .catch(function () {});
+
+      if (leadCaptured) {
+        showChatUI();
+        loadGreeting();
+      } else {
+        showLeadUI();
+      }
     }
-    setTimeout(function () { inputEl.focus(); }, 50);
+    if (leadCaptured) {
+      setTimeout(function () { inputEl.focus(); }, 50);
+    } else {
+      setTimeout(function () { leadNameEl.focus(); }, 50);
+    }
   }
   function close() {
     win.classList.remove("open");
