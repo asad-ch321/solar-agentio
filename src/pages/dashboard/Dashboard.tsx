@@ -1,12 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, Plus, Zap, Sparkles } from "lucide-react";
+import { Bot, Plus, Zap, Sparkles, MessageSquare, Users, TrendingUp } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 type Chatbot = {
   id: string;
@@ -20,19 +31,72 @@ const Dashboard = () => {
   const { user } = useAuth();
   const { profile, creditLimit } = useProfile();
   const [bots, setBots] = useState<Chatbot[]>([]);
+  const [messages, setMessages] = useState<{ chatbot_id: string; created_at: string }[]>([]);
+  const [leadsCount, setLeadsCount] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const { data } = await supabase
+      const { data: botData } = await supabase
         .from("chatbots")
         .select("id,name,welcome_message,is_active,created_at")
         .order("created_at", { ascending: false });
-      setBots((data as Chatbot[]) ?? []);
+      const botList = (botData as Chatbot[]) ?? [];
+      setBots(botList);
+
+      const ids = botList.map((b) => b.id);
+      if (ids.length > 0) {
+        const since = new Date();
+        since.setDate(since.getDate() - 30);
+        const [{ data: msgData }, { data: leadData }] = await Promise.all([
+          supabase
+            .from("messages")
+            .select("chatbot_id,created_at")
+            .in("chatbot_id", ids)
+            .gte("created_at", since.toISOString()),
+          supabase.from("leads").select("chatbot_id").in("chatbot_id", ids),
+        ]);
+        setMessages((msgData as any[]) ?? []);
+        const counts: Record<string, number> = {};
+        ((leadData as any[]) ?? []).forEach((l) => {
+          counts[l.chatbot_id] = (counts[l.chatbot_id] ?? 0) + 1;
+        });
+        setLeadsCount(counts);
+      }
       setLoading(false);
     })();
   }, [user]);
+
+  const totalMessages30d = messages.length;
+  const totalLeads = Object.values(leadsCount).reduce((a, b) => a + b, 0);
+
+  const dailySeries = useMemo(() => {
+    const days: { date: string; messages: number }[] = [];
+    const map = new Map<string, number>();
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      map.set(key, 0);
+    }
+    messages.forEach((m) => {
+      const key = m.created_at.slice(0, 10);
+      if (map.has(key)) map.set(key, (map.get(key) ?? 0) + 1);
+    });
+    map.forEach((v, k) =>
+      days.push({ date: k.slice(5), messages: v })
+    );
+    return days;
+  }, [messages]);
+
+  const perBotSeries = useMemo(() => {
+    const counts: Record<string, number> = {};
+    messages.forEach((m) => {
+      counts[m.chatbot_id] = (counts[m.chatbot_id] ?? 0) + 1;
+    });
+    return bots.map((b) => ({ name: b.name, messages: counts[b.id] ?? 0 }));
+  }, [bots, messages]);
 
   const used = profile?.credits_used ?? 0;
   const pct = Math.min(100, (used / creditLimit) * 100);
@@ -79,10 +143,85 @@ const Dashboard = () => {
                   </p>
                 </div>
               </div>
-              <Button variant="secondary" size="sm">{isFree ? "Upgrade to Pro" : "Buy credits"}</Button>
+              <Button variant="secondary" size="sm" asChild>
+                <Link to="/dashboard/billing">{isFree ? "Upgrade to Pro" : "Buy credits"}</Link>
+              </Button>
             </div>
           )}
         </div>
+
+        {bots.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <MessageSquare className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Messages (30d)</p>
+                  <p className="font-display text-xl font-semibold">{totalMessages30d.toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Users className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Total leads</p>
+                  <p className="font-display text-xl font-semibold">{totalLeads.toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <TrendingUp className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Active chatbots</p>
+                  <p className="font-display text-xl font-semibold">
+                    {bots.filter((b) => b.is_active).length} / {bots.length}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {bots.length > 0 && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-border bg-card p-5">
+              <h3 className="mb-4 font-display text-sm font-semibold">Messages — last 30 days</h3>
+              <div className="h-[220px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={dailySeries} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} interval={4} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} allowDecimals={false} />
+                    <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                    <Line type="monotone" dataKey="messages" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <h3 className="mb-4 font-display text-sm font-semibold">Messages by chatbot</h3>
+              <div className="h-[220px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={perBotSeries} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} allowDecimals={false} />
+                    <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                    <Bar dataKey="messages" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="rounded-xl border border-dashed border-border p-12 text-center text-muted-foreground">Loading…</div>
