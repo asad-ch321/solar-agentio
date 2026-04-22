@@ -32,7 +32,7 @@ const HEARD_FROM = ["Google", "Facebook", "Friend", "Other"];
 
 const Onboarding = () => {
   const { user } = useAuth();
-  const { profile, loading } = useProfile();
+  const { profile, loading, refreshProfile, setProfile } = useProfile();
   const navigate = useNavigate();
 
   const [businessName, setBusinessName] = useState("");
@@ -45,7 +45,7 @@ const Onboarding = () => {
 
   // If already onboarded, bounce to dashboard
   useEffect(() => {
-    if (!loading && profile?.onboarded_at) {
+    if (!loading && (profile?.onboarding_completed || profile?.onboarded_at)) {
       navigate("/dashboard", { replace: true });
     }
   }, [loading, profile, navigate]);
@@ -63,8 +63,10 @@ const Onboarding = () => {
       }
     }
     setSubmitting(true);
-    const payload: TablesUpdate<"profiles"> = {
-      onboarded_at: new Date().toISOString(),
+    const completedAt = new Date().toISOString();
+    const payload: TablesUpdate<"profiles"> & { onboarding_completed: boolean } = {
+      onboarded_at: completedAt,
+      onboarding_completed: true,
     };
     if (!skip) {
       payload.business_name = businessName.trim();
@@ -74,15 +76,24 @@ const Onboarding = () => {
       if (location.trim()) payload.location = location.trim();
       if (heardFrom) payload.heard_from = heardFrom;
     }
-    const { error } = await supabase
-      .from("profiles")
-      .update(payload)
-      .eq("id", user.id);
-    setSubmitting(false);
+    const { error } = await supabase.from("profiles").update(payload as never).eq("id", user.id);
+
     if (error) {
+      setSubmitting(false);
       toast.error(error.message);
       return;
     }
+
+    setProfile((current) =>
+      current
+        ? {
+            ...current,
+            ...payload,
+          }
+        : current,
+    );
+    await refreshProfile();
+    setSubmitting(false);
     toast.success(skip ? "You can update this later in Settings" : "Welcome aboard!");
     navigate("/dashboard", { replace: true });
   };
