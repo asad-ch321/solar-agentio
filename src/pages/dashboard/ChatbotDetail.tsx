@@ -360,6 +360,12 @@ const ChatbotDetail = () => {
                 </p>
               )}
             </div>
+            <div className="border-t border-border pt-6">
+              <LeadFieldsEditor
+                fields={bot.lead_fields}
+                onChange={(next) => setBot({ ...bot, lead_fields: next })}
+              />
+            </div>
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
