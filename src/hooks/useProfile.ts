@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -22,31 +22,41 @@ export type Profile = {
 
 export const useProfile = () => {
   const { user, loading: authLoading } = useAuth();
-  const queryClient = useQueryClient();
-  const queryKey = ["profile", user?.id];
+  const [profile, setProfileState] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const { data: profile, isLoading, refetch } = useQuery({
-    queryKey,
-    enabled: Boolean(user?.id),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user!.id)
-        .maybeSingle();
+  const refreshProfile = useCallback(async () => {
+    if (!user) {
+      setProfileState(null);
+      setLoading(false);
+      return null;
+    }
 
-      if (error) {
-        throw error;
-      }
+    setLoading(true);
+    const { data, error } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
 
-      return data as Profile | null;
-    },
-  });
+    if (error) {
+      console.error("Failed to load profile", error);
+      setProfileState(null);
+      setLoading(false);
+      return null;
+    }
+
+    const nextProfile = data as Profile | null;
+    setProfileState(nextProfile);
+    setLoading(false);
+    return nextProfile;
+  }, [user]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    void refreshProfile();
+  }, [authLoading, refreshProfile]);
 
   const setProfile = (next: Profile | null | ((current: Profile | null) => Profile | null)) => {
-    queryClient.setQueryData<Profile | null>(queryKey, (current) =>
+    setProfileState((current) =>
       typeof next === "function"
-        ? (next as (current: Profile | null) => Profile | null)(current ?? null)
+        ? (next as (current: Profile | null) => Profile | null)(current)
         : next,
     );
   };
@@ -55,9 +65,9 @@ export const useProfile = () => {
 
   return {
     profile: profile ?? null,
-    loading: authLoading || (Boolean(user) && isLoading),
+    loading: authLoading || loading,
     creditLimit,
-    refreshProfile: refetch,
+    refreshProfile,
     setProfile,
   };
 };
