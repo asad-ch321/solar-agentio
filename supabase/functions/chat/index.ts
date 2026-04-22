@@ -158,17 +158,20 @@ ${knowledge || "(empty)"}
     const aiData = await aiRes.json();
     const rawAnswer: string = (aiData?.choices?.[0]?.message?.content ?? "").trim();
 
-    // Detect "cannot answer" → trigger lead capture on client.
-    const cannotAnswer =
-      !rawAnswer ||
-      rawAnswer.includes(NO_ANSWER) ||
-      /^i(?:'m| am)?\s+sorry,?\s+i\s+don'?t\s+have/i.test(rawAnswer);
+    // Detect "cannot answer" → ask client to start collecting an email
+    // (only if we don't already have one).
+    const hasNoAnswerToken = rawAnswer.includes(NO_ANSWER);
+    const needsLead = hasNoAnswerToken && !visitorEmail;
 
-    const answer = cannotAnswer
-      ? "I'd love to help you better! Let me connect you with our team."
-      : rawAnswer;
+    // Strip the sentinel token from the visible message.
+    let answer = rawAnswer.replace(new RegExp(NO_ANSWER, "g"), "").trim();
+    if (!answer) {
+      answer = visitorEmail
+        ? "Thanks! Our team will reach out to you shortly."
+        : `Great question${visitorName ? ", " + visitorName : ""}! I'd love to connect you with our team — could you share your email so we can follow up?`;
+    }
 
-    // 5. Increment credit + log message (best-effort, non-blocking on errors)
+    // 6. Increment credit + log message (best-effort, non-blocking on errors)
     await admin
       .from("profiles")
       .update({ credits_used: used + 1 })
@@ -180,7 +183,7 @@ ${knowledge || "(empty)"}
       answer,
     });
 
-    return json({ answer, needs_lead: cannotAnswer });
+    return json({ answer, needs_lead: needsLead });
   } catch (e) {
     console.error("chat fn error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
