@@ -137,40 +137,55 @@ export type Database = {
       }
       profiles: {
         Row: {
+          business_name: string | null
+          business_type: string | null
           created_at: string
           credits_used: number
           email: string
           full_name: string | null
+          heard_from: string | null
           id: string
           location: string | null
+          onboarded_at: string | null
           phone: string | null
           plan: string
           trial_start_date: string | null
           updated_at: string
+          website_url: string | null
         }
         Insert: {
+          business_name?: string | null
+          business_type?: string | null
           created_at?: string
           credits_used?: number
           email: string
           full_name?: string | null
+          heard_from?: string | null
           id: string
           location?: string | null
+          onboarded_at?: string | null
           phone?: string | null
           plan?: string
           trial_start_date?: string | null
           updated_at?: string
+          website_url?: string | null
         }
         Update: {
+          business_name?: string | null
+          business_type?: string | null
           created_at?: string
           credits_used?: number
           email?: string
           full_name?: string | null
+          heard_from?: string | null
           id?: string
           location?: string | null
+          onboarded_at?: string | null
           phone?: string | null
           plan?: string
           trial_start_date?: string | null
           updated_at?: string
+          website_url?: string | null
         }
         Relationships: []
       }
