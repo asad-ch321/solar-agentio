@@ -18,7 +18,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { chatbot_id, name, email, phone } = await req.json().catch(() => ({}));
+    const { chatbot_id, name, email, phone, unanswered_question, needs_followup } =
+      await req.json().catch(() => ({}));
 
     if (!chatbot_id || typeof chatbot_id !== "string") {
       return json({ error: "chatbot_id is required" }, 400);
@@ -51,11 +52,19 @@ Deno.serve(async (req) => {
     if (botErr || !bot) return json({ error: "Chatbot not found" }, 404);
     if (!bot.is_active) return json({ error: "Chatbot is disabled" }, 403);
 
+    const unansweredClean =
+      typeof unanswered_question === "string" && unanswered_question.trim().length > 0
+        ? unanswered_question.trim().slice(0, 1000)
+        : null;
+
     const { error: insErr } = await admin.from("leads").insert({
       chatbot_id,
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phoneClean,
+      unanswered_question: unansweredClean,
+      needs_followup: !!needs_followup || !!unansweredClean,
+      status: "new",
     });
 
     if (insErr) {
