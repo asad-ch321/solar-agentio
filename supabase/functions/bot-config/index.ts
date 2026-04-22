@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
 
   const { data, error } = await admin
     .from("chatbots")
-    .select("id, name, welcome_message, is_active, appearance")
+    .select("id, user_id, name, welcome_message, is_active, appearance")
     .eq("id", chatbot_id)
     .maybeSingle();
 
@@ -36,7 +36,17 @@ Deno.serve(async (req) => {
     });
   }
 
-  return new Response(JSON.stringify(data), {
+  // Pull the owner's business_name so the widget can greet "Welcome to {biz}!"
+  let business_name: string | null = null;
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("business_name")
+    .eq("id", data.user_id)
+    .maybeSingle();
+  if (profile?.business_name) business_name = profile.business_name;
+
+  const { user_id: _ignore, ...publicBot } = data;
+  return new Response(JSON.stringify({ ...publicBot, business_name }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });
