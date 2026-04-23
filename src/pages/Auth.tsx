@@ -84,7 +84,7 @@ const Auth = () => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/dashboard` },
+        options: { redirectTo: "https://crawlbotai.netlify.app/dashboard" },
       });
       if (error) {
         toast.error(error.message || "Google sign-in failed");
