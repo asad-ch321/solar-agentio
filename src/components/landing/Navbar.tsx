@@ -7,7 +7,7 @@ export const Navbar = () => {
   const { user } = useAuth();
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-lg">
-      <div className="container flex h-16 items-center justify-between">
+      <div className="container flex h-16 items-center justify-between mx-[10px] px-[10px] gap-[10px]">
         <Link to="/" className="flex items-center gap-2">
           <img src={logo} alt="CrawlBot AI logo" className="h-12 w-12 object-contain" />
           <span className="font-display text-xl font-bold tracking-tight">CrawlBot AI</span>
