@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Bot } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import logo from "@/assets/logo.png";
 
 export const Navbar = () => {
   const { user } = useAuth();
@@ -9,9 +9,7 @@ export const Navbar = () => {
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-lg">
       <div className="container flex h-16 items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-hero shadow-glow">
-            <Bot className="h-5 w-5 text-primary-foreground" />
-          </div>
+          <img src={logo} alt="CrawlBot AI logo" className="h-9 w-9 rounded-lg object-contain" />
           <span className="font-display text-xl font-bold tracking-tight">CrawlBot AI</span>
         </Link>
         <nav className="hidden items-center gap-8 md:flex">
