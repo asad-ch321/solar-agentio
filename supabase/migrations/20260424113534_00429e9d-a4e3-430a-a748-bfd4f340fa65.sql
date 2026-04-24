@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "Chatbot assets are publicly readable" ON storage.objects;
