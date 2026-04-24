@@ -207,9 +207,32 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  INSERT INTO public.profiles (id, email, plan, onboarding_completed)
-  VALUES (NEW.id, NEW.email, 'free', false);
+  INSERT INTO public.profiles (
+    id,
+    email,
+    plan,
+    credits_used,
+    onboarding_completed,
+    created_at,
+    updated_at
+  )
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.email, ''),
+    'free',
+    0,
+    false,
+    now(),
+    now()
+  )
+  ON CONFLICT (id) DO UPDATE
+  SET email = EXCLUDED.email,
+      updated_at = now();
   RETURN NEW;
+EXCEPTION
+  WHEN OTHERS THEN
+    RAISE LOG 'handle_new_user failed for user %: %', NEW.id, SQLERRM;
+    RAISE;
 END;
 $$;
 
@@ -225,14 +248,9 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('chatbot-assets', 'chatbot-assets', true)
 ON CONFLICT (id) DO NOTHING;
 
-DROP POLICY IF EXISTS "Chatbot assets are publicly readable"     ON storage.objects;
 DROP POLICY IF EXISTS "Users upload chatbot assets to own folder" ON storage.objects;
 DROP POLICY IF EXISTS "Users update own chatbot assets"           ON storage.objects;
 DROP POLICY IF EXISTS "Users delete own chatbot assets"           ON storage.objects;
-
-CREATE POLICY "Chatbot assets are publicly readable"
-  ON storage.objects FOR SELECT
-  USING (bucket_id = 'chatbot-assets');
 
 CREATE POLICY "Users upload chatbot assets to own folder"
   ON storage.objects FOR INSERT
@@ -254,6 +272,11 @@ CREATE POLICY "Users delete own chatbot assets"
     bucket_id = 'chatbot-assets'
     AND auth.uid()::text = (storage.foldername(name))[1]
   );
+
+DROP POLICY IF EXISTS "Users can delete own profile" ON public.profiles;
+CREATE POLICY "Users can delete own profile"
+  ON public.profiles FOR DELETE
+  USING (auth.uid() = id);
 
 -- =============================================================================
 -- Done. Verify by running:
