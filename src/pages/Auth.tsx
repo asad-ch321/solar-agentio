@@ -49,6 +49,7 @@ const Auth = () => {
         });
         if (error) throw error;
         setAwaitingConfirmation(true);
+        toast.success("Account created! Please verify your email.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) {
