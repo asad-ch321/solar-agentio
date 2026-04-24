@@ -49,6 +49,7 @@ const Auth = () => {
         });
         if (error) throw error;
         setAwaitingConfirmation(true);
+        toast.success("Account created! Please verify your email.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) {
@@ -122,16 +123,24 @@ const Auth = () => {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
               <MailCheck className="h-7 w-7 text-primary" />
             </div>
-            <h1 className="font-display text-2xl font-bold">Check your inbox</h1>
+            <h1 className="font-display text-2xl font-bold">Verify your email</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              We sent a confirmation email to{" "}
+              We sent a verification link to{" "}
               <span className="font-medium text-foreground">{email || "your address"}</span>.
-              Click the link inside to activate your account.
+              Please click the link in the email to activate your account before signing in.
             </p>
+            <div className="mt-4 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground mb-1">Didn't receive the email?</p>
+              <ul className="text-left space-y-1 list-disc list-inside">
+                <li>Check your spam or junk folder</li>
+                <li>Make sure the email address is correct</li>
+                <li>Click resend below to get a new link</li>
+              </ul>
+            </div>
             <div className="mt-6 space-y-3">
               <Button onClick={handleResend} variant="outline" className="w-full" disabled={resendLoading}>
                 {resendLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Resend confirmation email
+                Resend verification email
               </Button>
               <button
                 onClick={() => {
