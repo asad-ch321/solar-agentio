@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, Loader2, Users, Trash2 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -36,8 +37,6 @@ type Lead = {
   status: string;
 };
 
-const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-
 const Leads = () => {
   const { user } = useAuth();
   const [bots, setBots] = useState<Bot[]>([]);
@@ -72,50 +71,64 @@ const Leads = () => {
     [leads, filter]
   );
 
-  const exportCsv = () => {
+  const exportXlsx = () => {
     if (filtered.length === 0) {
       toast.error("No leads to export");
       return;
     }
     // Build the union of extra-field keys present across the filtered leads
-    // so the CSV stays compact yet captures every collected field.
+    // so the spreadsheet stays compact yet captures every collected field.
     const extraKeys = new Set<string>();
     filtered.forEach((l) => {
       if (l.extras) Object.keys(l.extras).forEach((k) => extraKeys.add(k));
     });
     const extras = Array.from(extraKeys);
-    const header = [
+    const prettyExtra = (k: string) =>
+      k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const rows = filtered.map((l) => {
+      const row: Record<string, string> = {
+        Name: l.name,
+        Email: l.email,
+        Phone: l.phone ?? "",
+      };
+      extras.forEach((k) => {
+        row[prettyExtra(k)] = (l.extras && l.extras[k]) ?? "";
+      });
+      row["Chatbot"] = botName.get(l.chatbot_id) ?? "—";
+      row["Needs Follow Up"] = l.needs_followup ? "Yes" : "No";
+      row["Question"] = l.unanswered_question ?? "";
+      row["Status"] = l.status;
+      row["Date"] = new Date(l.created_at).toLocaleString();
+      return row;
+    });
+
+    const headers = [
       "Name",
       "Email",
       "Phone",
-      ...extras.map((k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())),
+      ...extras.map(prettyExtra),
       "Chatbot",
       "Needs Follow Up",
       "Question",
       "Status",
       "Date",
     ];
-    const rows = filtered.map((l) => [
-      l.name,
-      l.email,
-      l.phone ?? "",
-      ...extras.map((k) => (l.extras && l.extras[k]) ?? ""),
-      botName.get(l.chatbot_id) ?? "—",
-      l.needs_followup ? "Yes" : "No",
-      l.unanswered_question ?? "",
-      l.status,
-      new Date(l.created_at).toISOString(),
-    ]);
-    const csv = [header, ...rows].map((r) => r.map(csvEscape).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+
+    const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
+    // Auto-size columns based on the longest value per column.
+    ws["!cols"] = headers.map((h) => {
+      const maxLen = Math.max(
+        h.length,
+        ...rows.map((r) => String(r[h] ?? "").length)
+      );
+      return { wch: Math.min(Math.max(maxLen + 2, 10), 50) };
+    });
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Leads");
+    XLSX.writeFile(wb, `leads-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toast.success("Leads exported");
   };
 
   const remove = async (id: string) => {
@@ -153,8 +166,8 @@ const Leads = () => {
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={exportCsv} variant="outline">
-              <Download className="mr-2 h-4 w-4" /> Export CSV
+            <Button onClick={exportXlsx} variant="outline">
+              <Download className="mr-2 h-4 w-4" /> Export Excel
             </Button>
           </div>
         </div>
