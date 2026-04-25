@@ -59,22 +59,39 @@ Deno.serve(async (req) => {
     // 1. Load chatbot
     const { data: bot, error: botErr } = await admin
       .from("chatbots")
-      .select("id, user_id, name, welcome_message, faq_data, is_active")
+      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at")
       .eq("id", chatbot_id)
       .maybeSingle();
 
     if (botErr || !bot) return json({ error: "Chatbot not found" }, 404);
     if (!bot.is_active) return json({ error: "This chatbot is currently disabled" }, 403);
 
-    // 2. Check credits
+    // 2. Check credits — per-chatbot quota tied to the owner's plan.
     const { data: profile } = await admin
       .from("profiles")
-      .select("plan, credits_used")
+      .select("plan")
       .eq("id", bot.user_id)
       .maybeSingle();
 
-    const limit = profile?.plan === "pro" ? 5000 : 100;
-    const used = profile?.credits_used ?? 0;
+    const PLAN_CREDITS: Record<string, number> = {
+      free: 500,
+      pro: 3000,
+      business: 5000,
+    };
+    const limit = PLAN_CREDITS[profile?.plan ?? "free"] ?? PLAN_CREDITS.free;
+
+    // Auto-reset at the start of each calendar month.
+    let used = bot.credits_used ?? 0;
+    const resetAt = bot.credits_reset_at ? new Date(bot.credits_reset_at) : null;
+    const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+    if (!resetAt || resetAt < monthStart) {
+      used = 0;
+      await admin
+        .from("chatbots")
+        .update({ credits_used: 0, credits_reset_at: monthStart.toISOString() })
+        .eq("id", bot.id);
+    }
+
     if (used >= limit) {
       return json(
         {
@@ -168,11 +185,12 @@ ${knowledge || "(empty)"}
       answer = `That's a great question${visitorName ? ", " + visitorName : ""}! I don't have that information right now, but one of our team members will contact you shortly${visitorEmail ? " at " + visitorEmail : ""}. Is there anything else I can help you with? 😊`;
     }
 
-    // 6. Increment credit + log message (best-effort, non-blocking on errors)
+    // 6. Increment per-chatbot credit + log message (best-effort).
+    const newUsed = used + 1;
     await admin
-      .from("profiles")
-      .update({ credits_used: used + 1 })
-      .eq("id", bot.user_id);
+      .from("chatbots")
+      .update({ credits_used: newUsed })
+      .eq("id", bot.id);
 
     await admin.from("messages").insert({
       chatbot_id: bot.id,
@@ -180,7 +198,14 @@ ${knowledge || "(empty)"}
       answer,
     });
 
-    return json({ answer, needs_followup: hasNoAnswerToken });
+    const pct = newUsed / limit;
+    return json({
+      answer,
+      needs_followup: hasNoAnswerToken,
+      credits_used: newUsed,
+      credits_limit: limit,
+      credits_warning: pct >= 0.8 && pct < 1 ? "approaching_limit" : null,
+    });
   } catch (e) {
     console.error("chat fn error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
