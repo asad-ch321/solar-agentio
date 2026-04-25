@@ -1,7 +1,7 @@
 const steps = [
-  { n: "01", title: "Paste your website URL", desc: "CrawlBot AI crawls your entire site — homepage, about, services, pricing, blog and more." },
-  { n: "02", title: "Customize your bot", desc: "Set the name, welcome message, and brand colors so it feels like part of your site." },
-  { n: "03", title: "Embed in 2 minutes", desc: "Drop one line of code on any website. The bot greets, captures leads, and answers — 24/7." },
+  { n: "01", title: "Paste Your URL", desc: "Our AI Agent crawls your entire website automatically — up to 100 pages, sitemap-aware." },
+  { n: "02", title: "Capture Leads First", desc: "Bot greets visitors, gets their info conversationally — no awkward forms." },
+  { n: "03", title: "Answer & Convert", desc: "AI answers from your website content 24/7, and flags leads that need follow-up." },
 ];
 
 export const HowItWorks = () => (
