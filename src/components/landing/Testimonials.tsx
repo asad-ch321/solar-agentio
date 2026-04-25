@@ -2,22 +2,19 @@ import { Quote } from "lucide-react";
 
 const testimonials = [
   {
-    quote:
-      "Setup took less than 10 minutes. Our support tickets dropped by 40% in the first month — and the answers are actually accurate.",
-    name: "Priya Shah",
-    role: "Head of Support, Lumen SaaS",
+    quote: "This tool saved us 10 hours per week.",
+    name: "Sarah K.",
+    role: "E-commerce Owner",
   },
   {
-    quote:
-      "I love that it only answers from our docs. No hallucinations, no awkward off-topic replies. Exactly what a support bot should do.",
-    name: "Marcus Lee",
-    role: "Founder, Northwind Studios",
+    quote: "Set up in 5 minutes, leads doubled.",
+    name: "Ahmed R.",
+    role: "Agency Owner",
   },
   {
-    quote:
-      "The lead capture feature alone paid for the Pro plan in the first week. Game changer for our marketing site.",
-    name: "Elena Rossi",
-    role: "Growth Lead, Cobalt Labs",
+    quote: "Best investment for our small business.",
+    name: "Maria L.",
+    role: "Restaurant Owner",
   },
 ];
 

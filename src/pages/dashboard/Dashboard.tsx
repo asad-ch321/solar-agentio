@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, Plus, Zap, Sparkles, MessageSquare, Users, TrendingUp } from "lucide-react";
+import { Bot, Plus, Zap, Sparkles, MessageSquare, Users, TrendingUp, AlertTriangle } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -27,6 +27,7 @@ type Chatbot = {
   welcome_message: string;
   is_active: boolean;
   created_at: string;
+  credits_used: number;
 };
 
 const Dashboard = () => {
@@ -53,7 +54,7 @@ const Dashboard = () => {
       try {
         const { data: botData, error: botError } = await supabase
           .from("chatbots")
-          .select("id,name,welcome_message,is_active,created_at")
+          .select("id,name,welcome_message,is_active,created_at,credits_used")
           .order("created_at", { ascending: false });
 
         if (botError) throw botError;
@@ -138,10 +139,15 @@ const Dashboard = () => {
     return bots.map((b) => ({ name: b.name, messages: counts[b.id] ?? 0 }));
   }, [bots, messages]);
 
-  const used = profile?.credits_used ?? 0;
-  const pct = Math.min(100, (used / creditLimit) * 100);
-  const exhausted = used >= creditLimit;
-  const isFree = profile?.plan !== "pro";
+  const totalUsed = bots.reduce((sum, b) => sum + (b.credits_used ?? 0), 0);
+  const totalLimit = bots.length * creditLimit;
+  const pct = totalLimit > 0 ? Math.min(100, (totalUsed / totalLimit) * 100) : 0;
+  const anyExhausted = bots.some((b) => (b.credits_used ?? 0) >= creditLimit);
+  const anyWarning = bots.some((b) => {
+    const u = b.credits_used ?? 0;
+    return u / creditLimit >= 0.8 && u < creditLimit;
+  });
+  const isFree = profile?.plan === "free" || !profile?.plan;
 
   return (
     <DashboardLayout>
@@ -163,8 +169,11 @@ const Dashboard = () => {
                 <Zap className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Credits used this month</p>
-                <p className="font-display text-xl font-semibold">{used.toLocaleString()} / {creditLimit.toLocaleString()}</p>
+                <p className="text-sm text-muted-foreground">Credits used this month (all chatbots)</p>
+                <p className="font-display text-xl font-semibold">
+                  {totalUsed.toLocaleString()} / {totalLimit.toLocaleString()}
+                </p>
+                <p className="text-xs text-muted-foreground">{creditLimit.toLocaleString()} credits per chatbot</p>
               </div>
             </div>
             <div className="rounded-full bg-secondary px-3 py-1 text-xs font-medium uppercase tracking-wide">
@@ -172,14 +181,20 @@ const Dashboard = () => {
             </div>
           </div>
           <Progress value={pct} className="mt-4" />
-          {exhausted && (
+          {anyWarning && !anyExhausted && (
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <span>One or more chatbots have used 80%+ of their credits.</span>
+            </div>
+          )}
+          {anyExhausted && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gradient-hero p-4 text-primary-foreground">
               <div className="flex items-center gap-3">
                 <Sparkles className="h-5 w-5" />
                 <div>
-                  <p className="font-semibold">You're out of credits</p>
+                  <p className="font-semibold">A chatbot is out of credits</p>
                   <p className="text-sm opacity-90">
-                    {isFree ? "Upgrade to Pro for 5,000 credits/month." : "Add a 1,000-credit pack for $5."}
+                    {isFree ? "Upgrade to Pro for 3,000 credits per chatbot." : "Add 10,000 extra credits for $5."}
                   </p>
                 </div>
               </div>

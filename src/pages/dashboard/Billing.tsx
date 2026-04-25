@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Check, CreditCard, Sparkles, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, CreditCard, Sparkles, Zap, Plus } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -20,79 +20,35 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useProfile } from "@/hooks/useProfile";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { PLANS, CREDIT_ADDON, type PlanId } from "@/lib/plans";
 
 type BillingCycle = "monthly" | "annual";
 
-type PlanCard = {
-  id: "free" | "pro" | "business";
-  name: string;
-  monthly: number;
-  annual: number; // per-month when billed annually
-  annualTotal: number;
-  savePct?: number;
-  features: string[];
-  highlighted?: boolean;
-};
-
-const PLANS: PlanCard[] = [
-  {
-    id: "free",
-    name: "Free",
-    monthly: 0,
-    annual: 0,
-    annualTotal: 0,
-    features: [
-      "1 chatbot",
-      "100 credits / month",
-      "Website URL crawling",
-      "Lead capture & dashboard",
-      "CrawlBot AI branding (cannot remove)",
-    ],
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    monthly: 39,
-    annual: 30,
-    annualTotal: 360,
-    savePct: 23,
-    features: [
-      "5 chatbots",
-      "5,000 credits / month",
-      "Leads dashboard with CSV export",
-      "Analytics & usage tracking",
-      "Appearance customization",
-      "Remove CrawlBot AI branding",
-      "Priority support",
-    ],
-    highlighted: true,
-  },
-  {
-    id: "business",
-    name: "Business",
-    monthly: 59,
-    annual: 50,
-    annualTotal: 600,
-    savePct: 15,
-    features: [
-      "10 chatbots",
-      "15,000 credits / month",
-      "Everything in Pro",
-      "Early access to new features",
-      "Priority support",
-    ],
-  },
-];
+type BotUsage = { id: string; name: string; credits_used: number };
 
 const Billing = () => {
+  const { user } = useAuth();
   const { profile, creditLimit } = useProfile();
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [showAddon, setShowAddon] = useState(false);
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [targetPlan, setTargetPlan] = useState<"pro" | "business">("pro");
-  const used = profile?.credits_used ?? 0;
-  const pct = Math.min(100, (used / creditLimit) * 100);
+  const [bots, setBots] = useState<BotUsage[]>([]);
   const currentPlan = profile?.plan ?? "free";
   const isAnnual = cycle === "annual";
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data } = await supabase
+        .from("chatbots")
+        .select("id,name,credits_used")
+        .order("created_at", { ascending: false });
+      setBots((data as BotUsage[]) ?? []);
+    })();
+  }, [user]);
 
   return (
     <DashboardLayout>
@@ -114,12 +70,31 @@ const Billing = () => {
               {currentPlan}
             </div>
           </div>
-          <div className="mt-6">
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Credits used this month</span>
-              <span className="font-medium">{used.toLocaleString()} / {creditLimit.toLocaleString()}</span>
-            </div>
-            <Progress value={pct} />
+          <div className="mt-6 space-y-3">
+            <p className="text-sm font-medium text-muted-foreground">
+              Credits per chatbot this month — {creditLimit.toLocaleString()} included
+            </p>
+            {bots.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No chatbots yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {bots.map((b) => {
+                  const pct = Math.min(100, (b.credits_used / creditLimit) * 100);
+                  const warn = pct >= 80;
+                  return (
+                    <div key={b.id}>
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="font-medium">{b.name}</span>
+                        <span className={warn ? "text-destructive font-semibold" : "text-muted-foreground"}>
+                          {b.credits_used.toLocaleString()} / {creditLimit.toLocaleString()}
+                        </span>
+                      </div>
+                      <Progress value={pct} className="h-1.5" />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
@@ -162,8 +137,8 @@ const Billing = () => {
         <div className="grid gap-4 md:grid-cols-3">
           {PLANS.map((p) => {
             const isCurrent = currentPlan === p.id;
-            const showAnnual = isAnnual && p.monthly > 0;
-            const price = showAnnual ? p.annual : p.monthly;
+            const showAnnual = isAnnual && p.monthlyPrice > 0;
+            const price = showAnnual ? p.annualPrice : p.monthlyPrice;
             const isPaid = p.id !== "free";
             return (
               <div
@@ -184,14 +159,14 @@ const Billing = () => {
                 <div className="mt-2 flex items-baseline gap-2">
                   {showAnnual && (
                     <span className="font-display text-xl font-medium text-muted-foreground line-through">
-                      ${p.monthly}
+                      ${p.monthlyPrice}
                     </span>
                   )}
                   <span className="font-display text-3xl font-bold">${price}</span>
                   <span className="text-base font-normal text-muted-foreground">/mo</span>
                 </div>
                 <div className="mt-1 min-h-[1.25rem] text-xs">
-                  {p.monthly === 0 ? (
+                  {p.monthlyPrice === 0 ? (
                     <span className="text-muted-foreground">Free forever</span>
                   ) : showAnnual ? (
                     <span className="text-muted-foreground">
@@ -219,7 +194,7 @@ const Billing = () => {
                     className="mt-6 w-full"
                     variant={p.highlighted ? "default" : "outline"}
                     onClick={() => {
-                      setTargetPlan(p.id as "pro" | "business");
+                      setTargetPlan(p.id as Exclude<PlanId, "free">);
                       setShowUpgrade(true);
                     }}
                   >
@@ -234,6 +209,25 @@ const Billing = () => {
               </div>
             );
           })}
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Plus className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-display text-lg font-semibold">{CREDIT_ADDON.label}</p>
+                <p className="text-sm text-muted-foreground">
+                  One-time top-up — ${CREDIT_ADDON.priceUsd}. Distributed across your chatbots.
+                </p>
+              </div>
+            </div>
+            <Button onClick={() => setShowAddon(true)}>
+              <Plus className="mr-2 h-4 w-4" /> Buy credits
+            </Button>
+          </div>
         </div>
 
         <div className="rounded-xl border border-border bg-card p-6">
@@ -272,6 +266,20 @@ const Billing = () => {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowUpgrade(false)}>Got it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showAddon} onOpenChange={setShowAddon}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{CREDIT_ADDON.label} — ${CREDIT_ADDON.priceUsd}</DialogTitle>
+            <DialogDescription>
+              Credit top-ups are launching soon. We'll email you the moment one-click purchase is live.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddon(false)}>Got it</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

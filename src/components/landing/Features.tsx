@@ -1,41 +1,47 @@
-import { Globe, Handshake, Brain, Users, BarChart3, Palette } from "lucide-react";
+import { Bot, Handshake, Brain, Users, BarChart3, Palette, ShieldCheck } from "lucide-react";
 
 const features = [
   {
-    icon: Globe,
-    emoji: "🌐",
-    title: "Website URL Crawling",
-    desc: "Just paste your URL — CrawlBot AI crawls your entire site automatically. No manual content entry needed.",
+    icon: Bot,
+    emoji: "🤖",
+    title: "AI Agent Website Training",
+    desc: "Just paste your URL — our AI Agent discovers and crawls up to 100 pages automatically. No manual work needed.",
   },
   {
     icon: Handshake,
     emoji: "🤝",
     title: "Lead Capture First",
-    desc: "Every visitor is greeted by name. The bot captures name, email & phone before starting chat — naturally, not like a form.",
+    desc: "Every visitor greeted by name. Bot captures name, email & phone naturally before chatting.",
   },
   {
     icon: Brain,
     emoji: "🧠",
     title: "Smart AI Responses",
-    desc: "Answers questions based on your actual website content. Understands context, not just keywords.",
+    desc: "Understands context from your entire website. Answers specific questions accurately.",
   },
   {
     icon: Users,
     emoji: "📊",
     title: "Leads Dashboard",
-    desc: "All captured leads in one place. Filter, export to CSV, and see exactly who needs follow-up.",
+    desc: "All leads in one place. Filter, export XLS, see who needs follow up.",
   },
   {
     icon: BarChart3,
     emoji: "📈",
     title: "Analytics",
-    desc: "Track messages, visitors, and credits used per chatbot — all in real time.",
+    desc: "Track messages, visitors, credits per chatbot.",
   },
   {
     icon: Palette,
     emoji: "🎨",
-    title: "Appearance Customization",
-    desc: "Match your brand — custom colors, light or dark theme, and widget position.",
+    title: "Full Customization",
+    desc: "Custom colors, logo, bubble position. Match your brand perfectly.",
+  },
+  {
+    icon: ShieldCheck,
+    emoji: "🔒",
+    title: "Secure & Private",
+    desc: "Your data is encrypted. We never sell your information.",
   },
 ];
 

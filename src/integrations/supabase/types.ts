@@ -19,6 +19,8 @@ export type Database = {
           appearance: Json
           crawl_status: string
           created_at: string
+          credits_reset_at: string
+          credits_used: number
           faq_data: string
           id: string
           is_active: boolean
@@ -34,6 +36,8 @@ export type Database = {
           appearance?: Json
           crawl_status?: string
           created_at?: string
+          credits_reset_at?: string
+          credits_used?: number
           faq_data?: string
           id?: string
           is_active?: boolean
@@ -49,6 +53,8 @@ export type Database = {
           appearance?: Json
           crawl_status?: string
           created_at?: string
+          credits_reset_at?: string
+          credits_used?: number
           faq_data?: string
           id?: string
           is_active?: boolean
