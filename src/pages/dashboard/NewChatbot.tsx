@@ -165,7 +165,7 @@ const NewChatbot = () => {
                 {progress.failedPages.length > 0 && (
                   <details className="text-muted-foreground">
                     <summary className="cursor-pointer inline-flex items-center gap-1">
-                      <AlertTriangle className="h-3 w-3 text-amber-500" />
+                      <AlertTriangle className="h-3 w-3" />
                       {progress.failedPages.length} page{progress.failedPages.length === 1 ? "" : "s"} skipped
                     </summary>
                     <ul className="ml-4 mt-1 max-h-32 list-disc space-y-0.5 overflow-auto">
