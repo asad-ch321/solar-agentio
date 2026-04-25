@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Check, Copy, Code2, Globe, ShoppingBag } from "lucide-react";
+import { Check, Copy, Code2, Globe, ShoppingBag, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-const SNIPPET = `<script src="https://faq-chat-bot.lovable.app/embed.js" data-bot-id="YOUR_BOT_ID" defer></script>`;
+const SNIPPET = `<script src="https://crawlbotai.com/embed.js" data-bot-id="YOUR_BOT_ID" defer></script>`;
 
 const CodeBlock = ({ code }: { code: string }) => {
   const [copied, setCopied] = useState(false);
@@ -21,7 +21,7 @@ const CodeBlock = ({ code }: { code: string }) => {
           <span className="text-muted-foreground">&lt;</span>
           <span className="text-primary">script</span>
           <span className="text-muted-foreground"> src=</span>
-          <span className="text-accent-foreground">"https://faq-chat-bot.lovable.app/embed.js"</span>
+          <span className="text-accent-foreground">"https://crawlbotai.com/embed.js"</span>
           <span className="text-muted-foreground"> data-bot-id=</span>
           <span className="text-accent-foreground">"YOUR_BOT_ID"</span>
           <span className="text-muted-foreground"> defer&gt;&lt;/</span>
@@ -57,7 +57,7 @@ export const EmbedGuide = () => (
     <div className="container">
       <div className="mx-auto max-w-2xl text-center">
         <h2 className="font-display text-4xl font-bold tracking-tight md:text-5xl">
-          Add CrawlBot AI to your website in 2 minutes
+          Add to your website in 2 minutes
         </h2>
         <p className="mt-4 text-lg text-muted-foreground">
           Works on any website. Pick your platform and copy the snippet.
@@ -66,7 +66,7 @@ export const EmbedGuide = () => (
 
       <div className="mx-auto mt-12 max-w-3xl">
         <Tabs defaultValue="html" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
             <TabsTrigger value="html" className="gap-2">
               <Code2 className="h-4 w-4" /> HTML / Any site
             </TabsTrigger>
@@ -75,6 +75,9 @@ export const EmbedGuide = () => (
             </TabsTrigger>
             <TabsTrigger value="shopify" className="gap-2">
               <ShoppingBag className="h-4 w-4" /> Shopify
+            </TabsTrigger>
+            <TabsTrigger value="wix" className="gap-2">
+              <Sparkles className="h-4 w-4" /> Wix
             </TabsTrigger>
           </TabsList>
 
@@ -127,6 +130,19 @@ export const EmbedGuide = () => (
               <Step n={2}>Click <strong>Edit code</strong> on your active theme.</Step>
               <Step n={3}>Open <code className="rounded bg-secondary px-1 py-0.5 text-xs">theme.liquid</code>.</Step>
               <Step n={4}>Paste the code right before <code className="rounded bg-secondary px-1 py-0.5 text-xs">&lt;/body&gt;</code> and save.</Step>
+            </ol>
+            <div className="mt-4">
+              <CodeBlock code={SNIPPET} />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="wix" className="mt-6 rounded-xl border border-border bg-card p-6">
+            <h3 className="font-display text-lg font-semibold">Wix</h3>
+            <ol className="mt-4 space-y-2">
+              <Step n={1}>Go to <strong>Settings → Custom Code</strong> in your Wix dashboard.</Step>
+              <Step n={2}>Click <strong>+ Add Custom Code</strong>.</Step>
+              <Step n={3}>Paste the snippet and set placement to <strong>Body — end</strong>.</Step>
+              <Step n={4}>Apply to <strong>All pages</strong> and save.</Step>
             </ol>
             <div className="mt-4">
               <CodeBlock code={SNIPPET} />
