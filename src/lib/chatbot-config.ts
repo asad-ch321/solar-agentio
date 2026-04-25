@@ -140,5 +140,5 @@ export function normalizeLeadFields(raw: unknown): LeadField[] {
 }
 
 export function isPro(plan: string | null | undefined): boolean {
-  return plan === "pro";
+  return plan === "pro" || plan === "business";
 }
