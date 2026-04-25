@@ -182,8 +182,8 @@ const Dashboard = () => {
           </div>
           <Progress value={pct} className="mt-4" />
           {anyWarning && !anyExhausted && (
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+              <AlertTriangle className="h-4 w-4" />
               <span>One or more chatbots have used 80%+ of their credits.</span>
             </div>
           )}
