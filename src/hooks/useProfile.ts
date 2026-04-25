@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { creditsPerChatbot, maxChatbots } from "@/lib/plans";
 
 export type Profile = {
   id: string;
@@ -64,12 +65,15 @@ export const useProfile = () => {
     );
   };
 
-  const creditLimit = profile?.plan === "pro" ? 5000 : 100;
+  // With per-chatbot tracking, the "limit" is the per-bot quota.
+  const creditLimit = creditsPerChatbot(profile?.plan);
+  const chatbotLimit = maxChatbots(profile?.plan);
 
   return {
     profile: profile ?? null,
     loading: authLoading || loading,
     creditLimit,
+    chatbotLimit,
     refreshProfile,
     setProfile,
   };
