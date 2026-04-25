@@ -2,77 +2,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
+import { PLANS, CREDIT_ADDON } from "@/lib/plans";
 
 type BillingCycle = "monthly" | "annual";
-
-type Plan = {
-  name: string;
-  desc: string;
-  monthly: number;
-  annual: number;
-  annualTotal: number;
-  savePct?: number;
-  features: string[];
-  cta: string;
-  href: string;
-  highlighted?: boolean;
-};
-
-const plans: Plan[] = [
-  {
-    name: "Free",
-    desc: "Perfect to try things out.",
-    monthly: 0,
-    annual: 0,
-    annualTotal: 0,
-    features: [
-      "1 chatbot",
-      "100 credits / month",
-      "Website URL crawling",
-      "Lead capture & dashboard",
-      "CrawlBot AI branding (cannot remove)",
-    ],
-    cta: "Start free",
-    href: "/auth?mode=signup",
-  },
-  {
-    name: "Pro",
-    desc: "For growing teams converting real traffic.",
-    monthly: 39,
-    annual: 30,
-    annualTotal: 360,
-    savePct: 23,
-    features: [
-      "5 chatbots",
-      "5,000 credits / month",
-      "Leads dashboard with CSV export",
-      "Analytics & usage tracking",
-      "Appearance customization",
-      "Remove CrawlBot AI branding",
-      "Priority support",
-    ],
-    cta: "Upgrade to Pro",
-    href: "/auth?mode=signup&plan=pro",
-    highlighted: true,
-  },
-  {
-    name: "Business",
-    desc: "For teams that need scale and collaboration.",
-    monthly: 59,
-    annual: 50,
-    annualTotal: 600,
-    savePct: 15,
-    features: [
-      "10 chatbots",
-      "15,000 credits / month",
-      "Everything in Pro",
-      "Early access to new features",
-      "Priority support",
-    ],
-    cta: "Choose Business",
-    href: "/auth?mode=signup&plan=business",
-  },
-];
 
 export const Pricing = () => {
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
@@ -118,16 +50,18 @@ export const Pricing = () => {
                     : "bg-primary/10 text-primary"
                 }`}
               >
-                Save up to 23%
+                Save up to 20%
               </span>
             </button>
           </div>
         </div>
 
         <div className="mx-auto mt-16 grid max-w-6xl gap-6 md:grid-cols-3">
-          {plans.map((p) => {
-            const showAnnual = isAnnual && p.monthly > 0;
-            const price = showAnnual ? p.annual : p.monthly;
+          {PLANS.map((p) => {
+            const showAnnual = isAnnual && p.monthlyPrice > 0;
+            const price = showAnnual ? p.annualPrice : p.monthlyPrice;
+            const cta = p.id === "free" ? "Start free" : `Upgrade to ${p.name}`;
+            const href = p.id === "free" ? "/auth?mode=signup" : `/auth?mode=signup&plan=${p.id}`;
             return (
               <div
                 key={p.name}
@@ -148,7 +82,7 @@ export const Pricing = () => {
                 <div className="mt-6 flex items-baseline gap-2">
                   {showAnnual && (
                     <span className="font-display text-2xl font-medium text-muted-foreground line-through">
-                      ${p.monthly}
+                      ${p.monthlyPrice}
                     </span>
                   )}
                   <span className="font-display text-5xl font-bold">${price}</span>
@@ -156,7 +90,7 @@ export const Pricing = () => {
                 </div>
 
                 <div className="mt-2 min-h-[1.5rem] text-sm">
-                  {p.monthly === 0 ? (
+                  {p.monthlyPrice === 0 ? (
                     <span className="text-muted-foreground">Free forever</span>
                   ) : showAnnual ? (
                     <span className="text-muted-foreground">
@@ -175,7 +109,7 @@ export const Pricing = () => {
                   variant={p.highlighted ? "default" : "outline"}
                   asChild
                 >
-                  <Link to={p.href}>{p.cta}</Link>
+                  <Link to={href}>{cta}</Link>
                 </Button>
 
                 <ul className="mt-8 space-y-3">
@@ -189,6 +123,16 @@ export const Pricing = () => {
               </div>
             );
           })}
+        </div>
+
+        <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-border bg-card p-6 text-center">
+          <p className="text-sm font-semibold uppercase tracking-wide text-primary">Need more credits?</p>
+          <p className="mt-2 font-display text-2xl font-bold">
+            {CREDIT_ADDON.label} for ${CREDIT_ADDON.priceUsd}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            One-time top-up. Available from the billing dashboard once you're signed in.
+          </p>
         </div>
       </div>
     </section>
