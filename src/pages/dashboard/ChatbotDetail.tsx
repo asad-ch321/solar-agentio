@@ -33,13 +33,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
 import { useProfile } from "@/hooks/useProfile";
 import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEditor";
 import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
+import { useCrawler } from "@/hooks/useCrawler";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -88,9 +90,14 @@ const ChatbotDetail = () => {
   const [saving, setSaving] = useState(false);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [crawling, setCrawling] = useState(false);
   const [siteUrl, setSiteUrl] = useState("");
-  const [crawlPages, setCrawlPages] = useState<number | null>(null);
+  const { progress: crawlProgress, crawl: runCrawl, reset: resetCrawl } = useCrawler();
+  const crawling = crawlProgress.status === "running";
+  const crawlPercent = useMemo(() => {
+    if (crawlProgress.totalPlanned === 0) return 0;
+    const done = Math.min(crawlProgress.pagesCrawled.length, crawlProgress.totalPlanned);
+    return Math.round((done / crawlProgress.totalPlanned) * 100);
+  }, [crawlProgress.pagesCrawled.length, crawlProgress.totalPlanned]);
 
   useEffect(() => {
     if (!id) return;
@@ -154,56 +161,39 @@ const ChatbotDetail = () => {
       toast.error("Please enter a website URL first.");
       return;
     }
-    setCrawling(true);
-    setCrawlPages(null);
-    try {
-      const { data, error } = await supabase.functions.invoke("crawl-site", {
-        body: { url },
-      });
-      if (error) {
-        const ctx = (error as { context?: Response }).context;
-        let msg = error.message || "Failed to crawl site";
-        try {
-          if (ctx) {
-            const j = await ctx.clone().json();
-            if (j?.error) msg = j.error;
-          }
-        } catch { /* ignore */ }
-        toast.error(msg);
-        return;
-      }
-      if (!data?.text) {
-        toast.error("No content extracted from the site");
-        return;
-      }
-      const now = new Date().toISOString();
-      const sourceUrl = data.source_url ?? url;
-      const pageCount = data.pages_crawled ?? 1;
-      const { error: upErr } = await supabase
-        .from("chatbots")
-        .update({
-          faq_data: data.text,
-          source_url: sourceUrl,
-          last_crawled_at: now,
-          crawl_status: "ready",
-        })
-        .eq("id", bot.id);
-      if (upErr) {
-        toast.error(upErr.message);
-        return;
-      }
-      setBot({
-        ...bot,
-        faq_data: data.text,
+    resetCrawl();
+    const result = await runCrawl(url);
+    if (result.status === "error") {
+      toast.error(result.error ?? "Failed to crawl site");
+      return;
+    }
+    if (!result.text) {
+      toast.error("No content extracted from the site.");
+      return;
+    }
+    const now = new Date().toISOString();
+    const sourceUrl = result.sourceUrl ?? url;
+    const { error: upErr } = await supabase
+      .from("chatbots")
+      .update({
+        faq_data: result.text,
         source_url: sourceUrl,
         last_crawled_at: now,
         crawl_status: "ready",
-      });
-      setCrawlPages(pageCount);
-      toast.success(`AI re-trained on ${pageCount} page${pageCount === 1 ? "" : "s"} (${(data.length ?? data.text.length).toLocaleString()} characters).`);
-    } finally {
-      setCrawling(false);
+      })
+      .eq("id", bot.id);
+    if (upErr) {
+      toast.error(upErr.message);
+      return;
     }
+    setBot({
+      ...bot,
+      faq_data: result.text,
+      source_url: sourceUrl,
+      last_crawled_at: now,
+      crawl_status: "ready",
+    });
+    toast.success(`Re-trained on ${result.pagesCrawled.length} page${result.pagesCrawled.length === 1 ? "" : "s"} (${result.length.toLocaleString()} characters).`);
   };
 
   // Fields enabled by the bot owner — used to drive both the leads table columns
