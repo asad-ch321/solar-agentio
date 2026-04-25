@@ -121,6 +121,10 @@ Deno.serve(async (req) => {
       return json({ error: "Could not save lead" }, 500);
     }
 
+    // TODO: Send email notification to chatbot owner when Lovable Emails is set up.
+    // Subject: `New lead from ${bot.name}!` — include name, email, phone, question.
+    console.log(`[lead] new lead for chatbot ${chatbot_id} (${cleanEmail}) — owner notification pending email setup`);
+
     return json({ ok: true, created: true });
   } catch (e) {
     console.error("lead fn error:", e);
