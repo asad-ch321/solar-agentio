@@ -1,69 +1,49 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Globe, CheckCircle2, Download } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Loader2, Globe, CheckCircle2, Download, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCrawler } from "@/hooks/useCrawler";
 
 const NewChatbot = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [welcome, setWelcome] = useState("Hi! How can I help you today?");
-  const [knowledge, setKnowledge] = useState("");
   const [loading, setLoading] = useState(false);
   const [siteUrl, setSiteUrl] = useState("");
-  const [crawling, setCrawling] = useState(false);
-  const [crawlStage, setCrawlStage] = useState<string>("");
-  const [crawlInfo, setCrawlInfo] = useState<{ url: string; chars: number; pages: number; pageList: string[] } | null>(null);
+  const { progress, crawl, reset } = useCrawler();
+  const crawling = progress.status === "running";
+  const knowledge = progress.text;
+
+  const percent = useMemo(() => {
+    if (progress.totalPlanned === 0) return 0;
+    const done = Math.min(progress.pagesCrawled.length, progress.totalPlanned);
+    return Math.round((done / progress.totalPlanned) * 100);
+  }, [progress.pagesCrawled.length, progress.totalPlanned]);
 
   const handleCrawl = async () => {
     if (!siteUrl.trim()) {
       toast.error("Please enter a website URL");
       return;
     }
-    setCrawling(true);
-    setCrawlInfo(null);
-    setKnowledge("");
-    setCrawlStage("Crawling your website…");
-    try {
-      const { data, error } = await supabase.functions.invoke("crawl-site", {
-        body: { url: siteUrl.trim() },
-      });
-      if (error) {
-        // Try to surface server-side error message
-        const ctx = (error as { context?: Response }).context;
-        let msg = error.message || "Failed to crawl site";
-        try {
-          if (ctx) {
-            const j = await ctx.clone().json();
-            if (j?.error) msg = j.error;
-          }
-        } catch { /* ignore */ }
-        toast.error(msg);
-        return;
-      }
-      if (!data?.text) {
-        toast.error("No content extracted from the site");
-        return;
-      }
-      setKnowledge(data.text);
-      const pageCount = data.pages_crawled ?? 1;
-      setCrawlStage(`Found ${pageCount} page${pageCount === 1 ? "" : "s"} — Training complete!`);
-      setCrawlInfo({
-        url: data.source_url ?? siteUrl,
-        chars: data.length ?? data.text.length,
-        pages: pageCount,
-        pageList: data.pages ?? [],
-      });
-      toast.success(`Trained on ${pageCount} page${pageCount === 1 ? "" : "s"}. Your AI is ready!`);
-    } finally {
-      setCrawling(false);
+    reset();
+    const result = await crawl(siteUrl.trim());
+    if (result.status === "error") {
+      toast.error(result.error ?? "Failed to crawl site");
+      return;
     }
+    if (!result.text) {
+      toast.error("No content extracted from the site. The site may be empty, JS-rendered, or blocking crawlers.");
+      return;
+    }
+    toast.success(`Training complete! ${result.pagesCrawled.length} page${result.pagesCrawled.length === 1 ? "" : "s"} crawled.`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -81,7 +61,7 @@ const NewChatbot = () => {
         name,
         welcome_message: welcome,
         faq_data: knowledge,
-        source_url: crawlInfo?.url ?? siteUrl.trim(),
+        source_url: progress.sourceUrl ?? siteUrl.trim(),
         last_crawled_at: new Date().toISOString(),
         crawl_status: "ready",
       })
@@ -134,34 +114,75 @@ const NewChatbot = () => {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              We'll fetch your site and let the AI learn it. JavaScript-only sites or pages behind login may not work.
+              We'll crawl up to 100 pages on your site (sitemap-aware). JavaScript-only sites or pages behind login may not work.
             </p>
             {crawling && (
-              <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>{crawlStage || "Crawling your website…"} This usually takes 10–20 seconds.</span>
+              <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-2 font-medium">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {progress.totalPlanned > 0
+                      ? `Crawling page ${progress.pagesCrawled.length} of ${progress.totalPlanned}…`
+                      : "Discovering pages…"}
+                  </span>
+                  <span className="text-muted-foreground">{percent}%</span>
+                </div>
+                <Progress value={percent} className="h-1.5" />
+                {progress.currentUrl && (
+                  <div className="truncate font-mono text-muted-foreground" title={progress.currentUrl}>
+                    {progress.currentUrl}
+                  </div>
+                )}
+                <div className="text-muted-foreground">
+                  {progress.words.toLocaleString()} words extracted
+                  {progress.failedPages.length > 0 && <> · {progress.failedPages.length} failed</>}
+                </div>
               </div>
             )}
-            {crawlInfo && !crawling && (
-              <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                <div className="space-y-1">
+            {progress.status === "done" && (
+              <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
                   <div>
-                    Training complete! AI learned from <span className="font-semibold">{crawlInfo.pages}</span> page
-                    {crawlInfo.pages === 1 ? "" : "s"} ({crawlInfo.chars.toLocaleString()} characters) on{" "}
-                    <span className="font-mono">{crawlInfo.url}</span>.
+                    Training complete! AI learned from{" "}
+                    <span className="font-semibold">{progress.pagesCrawled.length}</span> page
+                    {progress.pagesCrawled.length === 1 ? "" : "s"} ·{" "}
+                    <span className="font-semibold">{progress.words.toLocaleString()}</span> words ·{" "}
+                    <span className="font-semibold">{progress.length.toLocaleString()}</span> characters on{" "}
+                    <span className="font-mono">{progress.sourceUrl}</span>.
                   </div>
-                  {crawlInfo.pageList.length > 1 && (
-                    <details className="text-muted-foreground">
-                      <summary className="cursor-pointer">View crawled pages</summary>
-                      <ul className="ml-4 mt-1 list-disc space-y-0.5">
-                        {crawlInfo.pageList.map((p) => (
-                          <li key={p} className="font-mono break-all">{p}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
                 </div>
+                {progress.pagesCrawled.length > 1 && (
+                  <details className="text-muted-foreground">
+                    <summary className="cursor-pointer">View crawled pages ({progress.pagesCrawled.length})</summary>
+                    <ul className="ml-4 mt-1 max-h-48 list-disc space-y-0.5 overflow-auto">
+                      {progress.pagesCrawled.map((p) => (
+                        <li key={p} className="font-mono break-all">{p}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {progress.failedPages.length > 0 && (
+                  <details className="text-muted-foreground">
+                    <summary className="cursor-pointer inline-flex items-center gap-1">
+                      <AlertTriangle className="h-3 w-3" />
+                      {progress.failedPages.length} page{progress.failedPages.length === 1 ? "" : "s"} skipped
+                    </summary>
+                    <ul className="ml-4 mt-1 max-h-32 list-disc space-y-0.5 overflow-auto">
+                      {progress.failedPages.map((p) => (
+                        <li key={p.url} className="font-mono break-all">
+                          {p.url} <span className="not-italic text-muted-foreground">— {p.reason}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
+            {progress.status === "error" && (
+              <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+                <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                <span>{progress.error}</span>
               </div>
             )}
           </div>

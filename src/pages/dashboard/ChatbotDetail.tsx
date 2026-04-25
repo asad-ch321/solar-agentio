@@ -33,13 +33,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
 import { useProfile } from "@/hooks/useProfile";
 import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEditor";
 import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
+import { useCrawler } from "@/hooks/useCrawler";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -88,9 +90,14 @@ const ChatbotDetail = () => {
   const [saving, setSaving] = useState(false);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [crawling, setCrawling] = useState(false);
   const [siteUrl, setSiteUrl] = useState("");
-  const [crawlPages, setCrawlPages] = useState<number | null>(null);
+  const { progress: crawlProgress, crawl: runCrawl, reset: resetCrawl } = useCrawler();
+  const crawling = crawlProgress.status === "running";
+  const crawlPercent = useMemo(() => {
+    if (crawlProgress.totalPlanned === 0) return 0;
+    const done = Math.min(crawlProgress.pagesCrawled.length, crawlProgress.totalPlanned);
+    return Math.round((done / crawlProgress.totalPlanned) * 100);
+  }, [crawlProgress.pagesCrawled.length, crawlProgress.totalPlanned]);
 
   useEffect(() => {
     if (!id) return;
@@ -154,56 +161,39 @@ const ChatbotDetail = () => {
       toast.error("Please enter a website URL first.");
       return;
     }
-    setCrawling(true);
-    setCrawlPages(null);
-    try {
-      const { data, error } = await supabase.functions.invoke("crawl-site", {
-        body: { url },
-      });
-      if (error) {
-        const ctx = (error as { context?: Response }).context;
-        let msg = error.message || "Failed to crawl site";
-        try {
-          if (ctx) {
-            const j = await ctx.clone().json();
-            if (j?.error) msg = j.error;
-          }
-        } catch { /* ignore */ }
-        toast.error(msg);
-        return;
-      }
-      if (!data?.text) {
-        toast.error("No content extracted from the site");
-        return;
-      }
-      const now = new Date().toISOString();
-      const sourceUrl = data.source_url ?? url;
-      const pageCount = data.pages_crawled ?? 1;
-      const { error: upErr } = await supabase
-        .from("chatbots")
-        .update({
-          faq_data: data.text,
-          source_url: sourceUrl,
-          last_crawled_at: now,
-          crawl_status: "ready",
-        })
-        .eq("id", bot.id);
-      if (upErr) {
-        toast.error(upErr.message);
-        return;
-      }
-      setBot({
-        ...bot,
-        faq_data: data.text,
+    resetCrawl();
+    const result = await runCrawl(url);
+    if (result.status === "error") {
+      toast.error(result.error ?? "Failed to crawl site");
+      return;
+    }
+    if (!result.text) {
+      toast.error("No content extracted from the site.");
+      return;
+    }
+    const now = new Date().toISOString();
+    const sourceUrl = result.sourceUrl ?? url;
+    const { error: upErr } = await supabase
+      .from("chatbots")
+      .update({
+        faq_data: result.text,
         source_url: sourceUrl,
         last_crawled_at: now,
         crawl_status: "ready",
-      });
-      setCrawlPages(pageCount);
-      toast.success(`AI re-trained on ${pageCount} page${pageCount === 1 ? "" : "s"} (${(data.length ?? data.text.length).toLocaleString()} characters).`);
-    } finally {
-      setCrawling(false);
+      })
+      .eq("id", bot.id);
+    if (upErr) {
+      toast.error(upErr.message);
+      return;
     }
+    setBot({
+      ...bot,
+      faq_data: result.text,
+      source_url: sourceUrl,
+      last_crawled_at: now,
+      crawl_status: "ready",
+    });
+    toast.success(`Re-trained on ${result.pagesCrawled.length} page${result.pagesCrawled.length === 1 ? "" : "s"} (${result.length.toLocaleString()} characters).`);
   };
 
   // Fields enabled by the bot owner — used to drive both the leads table columns
@@ -343,37 +333,83 @@ const ChatbotDetail = () => {
                 />
                 <Button type="button" onClick={retrain} disabled={crawling || !siteUrl.trim()}>
                   {crawling ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Re-training…</>
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Crawling…</>
                   ) : (
-                    <><RefreshCw className="mr-2 h-4 w-4" /> Re-train AI</>
+                    <><RefreshCw className="mr-2 h-4 w-4" /> Re-crawl Website</>
                   )}
                 </Button>
               </div>
               {crawling && (
-                <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Crawling your website and reading multiple pages… This usually takes 10–20 seconds.</span>
+                <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 font-medium">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      {crawlProgress.totalPlanned > 0
+                        ? `Crawling page ${crawlProgress.pagesCrawled.length} of ${crawlProgress.totalPlanned}…`
+                        : "Discovering pages…"}
+                    </span>
+                    <span className="text-muted-foreground">{crawlPercent}%</span>
+                  </div>
+                  <Progress value={crawlPercent} className="h-1.5" />
+                  {crawlProgress.currentUrl && (
+                    <div className="truncate font-mono text-muted-foreground" title={crawlProgress.currentUrl}>
+                      {crawlProgress.currentUrl}
+                    </div>
+                  )}
+                  <div className="text-muted-foreground">
+                    {crawlProgress.words.toLocaleString()} words extracted
+                    {crawlProgress.failedPages.length > 0 && <> · {crawlProgress.failedPages.length} failed</>}
+                  </div>
                 </div>
               )}
-              {bot.crawl_status === "ready" && bot.faq_data ? (
+              {!crawling && crawlProgress.status === "done" && (
+                <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
+                    <div>
+                      Re-trained on <span className="font-semibold">{crawlProgress.pagesCrawled.length}</span> page
+                      {crawlProgress.pagesCrawled.length === 1 ? "" : "s"} ·{" "}
+                      <span className="font-semibold">{crawlProgress.words.toLocaleString()}</span> words.
+                    </div>
+                  </div>
+                  {crawlProgress.failedPages.length > 0 && (
+                    <details className="text-muted-foreground">
+                      <summary className="cursor-pointer inline-flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" />
+                        {crawlProgress.failedPages.length} page{crawlProgress.failedPages.length === 1 ? "" : "s"} skipped
+                      </summary>
+                      <ul className="ml-4 mt-1 max-h-32 list-disc space-y-0.5 overflow-auto">
+                        {crawlProgress.failedPages.map((p) => (
+                          <li key={p.url} className="font-mono break-all">
+                            {p.url} <span className="not-italic text-muted-foreground">— {p.reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+              {!crawling && crawlProgress.status === "error" && (
+                <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                  <span>{crawlProgress.error}</span>
+                </div>
+              )}
+              {!crawling && crawlProgress.status !== "done" && bot.crawl_status === "ready" && bot.faq_data ? (
                 <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
                   <div>
-                    AI is trained on{" "}
-                    {crawlPages !== null && (
-                      <><span className="font-semibold">{crawlPages}</span> page{crawlPages === 1 ? "" : "s"} (</>
-                    )}
-                    <span className="font-semibold">{bot.faq_data.length.toLocaleString()}</span> characters
-                    {crawlPages !== null && <>)</>}
+                    AI is trained on <span className="font-semibold">{bot.faq_data.length.toLocaleString()}</span> characters
                     {bot.source_url ? <> from <span className="font-mono">{bot.source_url}</span></> : null}.
                     {bot.last_crawled_at && (
-                      <> Last updated {new Date(bot.last_crawled_at).toLocaleString()}.</>
+                      <> Last crawled {new Date(bot.last_crawled_at).toLocaleString()}.</>
                     )}
                   </div>
                 </div>
-              ) : (
+              ) : null}
+              {!crawling && crawlProgress.status === "idle" && !(bot.crawl_status === "ready" && bot.faq_data) && (
                 <p className="text-xs text-muted-foreground">
-                  Enter your website URL and click <strong>Re-train AI</strong> to update what the chatbot knows.
+                  Enter your website URL and click <strong>Re-crawl Website</strong> to update what the chatbot knows.
                 </p>
               )}
             </div>
