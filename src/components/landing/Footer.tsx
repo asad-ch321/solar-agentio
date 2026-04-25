@@ -12,6 +12,7 @@ export const Footer = () => (
         <Link to="/privacy" className="transition-colors hover:text-foreground">Privacy Policy</Link>
         <Link to="/terms" className="transition-colors hover:text-foreground">Terms of Service</Link>
         <Link to="/contact" className="transition-colors hover:text-foreground">Contact</Link>
+        <a href="mailto:support@crawlbotai.com" className="transition-colors hover:text-foreground">support@crawlbotai.com</a>
       </nav>
       <p className="text-sm text-muted-foreground">© 2026 CrawlBot AI. All rights reserved.</p>
     </div>
