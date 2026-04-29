@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       chatbots: {
         Row: {
+          allowed_domains: string[]
           appearance: Json
           crawl_status: string
           created_at: string
@@ -33,6 +34,7 @@ export type Database = {
           welcome_message: string
         }
         Insert: {
+          allowed_domains?: string[]
           appearance?: Json
           crawl_status?: string
           created_at?: string
@@ -50,6 +52,7 @@ export type Database = {
           welcome_message?: string
         }
         Update: {
+          allowed_domains?: string[]
           appearance?: Json
           crawl_status?: string
           created_at?: string
@@ -210,6 +213,33 @@ export type Database = {
           trial_start_date?: string | null
           updated_at?: string
           website_url?: string | null
+        }
+        Relationships: []
+      }
+      rate_limits: {
+        Row: {
+          bucket_start: string
+          chatbot_id: string
+          created_at: string
+          id: string
+          ip_hash: string
+          request_count: number
+        }
+        Insert: {
+          bucket_start: string
+          chatbot_id: string
+          created_at?: string
+          id?: string
+          ip_hash: string
+          request_count?: number
+        }
+        Update: {
+          bucket_start?: string
+          chatbot_id?: string
+          created_at?: string
+          id?: string
+          ip_hash?: string
+          request_count?: number
         }
         Relationships: []
       }
