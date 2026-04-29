@@ -12,6 +12,87 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
+// ---------- Security helpers ----------
+function originHost(req: Request): string | null {
+  const o = req.headers.get("origin") || req.headers.get("referer");
+  if (!o) return null;
+  try {
+    return new URL(o).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+function isDomainAllowed(host: string | null, allowed: string[] | null | undefined): boolean {
+  // Empty / missing list = allow all (backward compatible)
+  if (!allowed || allowed.length === 0) return true;
+  if (!host) return false;
+  return allowed.some((d) => {
+    const norm = String(d).toLowerCase().trim().replace(/^www\./, "").replace(/^https?:\/\//, "");
+    if (!norm) return false;
+    // exact match or subdomain match
+    return host === norm || host.endsWith("." + norm);
+  });
+}
+
+async function hashIp(ip: string): Promise<string> {
+  const data = new TextEncoder().encode(ip);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function clientIp(req: Request): string {
+  const xf = req.headers.get("x-forwarded-for");
+  if (xf) return xf.split(",")[0].trim();
+  return req.headers.get("x-real-ip") || "unknown";
+}
+
+// Soft per-IP rate limit (DB-backed). Returns true if blocked.
+async function isRateLimited(
+  admin: ReturnType<typeof createClient>,
+  chatbotId: string,
+  ip: string,
+  limitPerMinute = 30,
+): Promise<boolean> {
+  try {
+    const ipHash = await hashIp(ip);
+    const now = new Date();
+    const bucket = new Date(Date.UTC(
+      now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
+      now.getUTCHours(), now.getUTCMinutes(), 0, 0,
+    )).toISOString();
+
+    const { data: existing } = await admin
+      .from("rate_limits")
+      .select("id, request_count")
+      .eq("chatbot_id", chatbotId)
+      .eq("ip_hash", ipHash)
+      .eq("bucket_start", bucket)
+      .maybeSingle();
+
+    if (existing) {
+      if ((existing.request_count ?? 0) >= limitPerMinute) return true;
+      await admin
+        .from("rate_limits")
+        .update({ request_count: (existing.request_count ?? 0) + 1 })
+        .eq("id", existing.id);
+      return false;
+    }
+
+    await admin.from("rate_limits").insert({
+      chatbot_id: chatbotId,
+      ip_hash: ipHash,
+      bucket_start: bucket,
+      request_count: 1,
+    });
+    return false;
+  } catch (e) {
+    // Fail open — never block a legit user because the rate limiter itself failed.
+    console.error("rate limit check failed", e);
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -59,12 +140,24 @@ Deno.serve(async (req) => {
     // 1. Load chatbot
     const { data: bot, error: botErr } = await admin
       .from("chatbots")
-      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at")
+      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at, allowed_domains")
       .eq("id", chatbot_id)
       .maybeSingle();
 
     if (botErr || !bot) return json({ error: "Chatbot not found" }, 404);
     if (!bot.is_active) return json({ error: "This chatbot is currently disabled" }, 403);
+
+    // 1b. Domain whitelist enforcement (prevents embed theft on unauthorized sites).
+    const host = originHost(req);
+    if (!isDomainAllowed(host, bot.allowed_domains as string[] | null)) {
+      return json({ error: "This chatbot is not authorized for this domain." }, 403);
+    }
+
+    // 1c. Per-IP soft rate limit (best-effort, fails open).
+    const ip = clientIp(req);
+    if (await isRateLimited(admin, bot.id, ip, 30)) {
+      return json({ error: "Too many requests. Please slow down." }, 429);
+    }
 
     // 2. Check credits — per-chatbot quota tied to the owner's plan.
     const { data: profile } = await admin
