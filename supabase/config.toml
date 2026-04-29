@@ -5,3 +5,9 @@ verify_jwt = false
 
 [functions.bot-config]
 verify_jwt = false
+
+[functions.lead]
+verify_jwt = false
+
+[functions.crawl-site]
+verify_jwt = true

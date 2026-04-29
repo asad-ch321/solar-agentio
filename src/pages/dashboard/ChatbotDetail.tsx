@@ -63,6 +63,7 @@ type Bot = {
   source_url: string | null;
   last_crawled_at: string | null;
   crawl_status: string;
+  allowed_domains: string[];
 };
 
 type Lead = {
@@ -113,6 +114,7 @@ const ChatbotDetail = () => {
         ...raw,
         appearance: normalizeAppearance(raw.appearance),
         lead_fields: normalizeLeadFields(raw.lead_fields),
+        allowed_domains: Array.isArray(raw.allowed_domains) ? raw.allowed_domains : [],
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
@@ -139,6 +141,21 @@ const ChatbotDetail = () => {
   const save = async () => {
     if (!bot) return;
     setSaving(true);
+    // Normalize allowed_domains: lowercase, strip protocol/www, dedupe, drop empties.
+    const cleanDomains = Array.from(
+      new Set(
+        (bot.allowed_domains || [])
+          .map((d) =>
+            String(d || "")
+              .trim()
+              .toLowerCase()
+              .replace(/^https?:\/\//, "")
+              .replace(/^www\./, "")
+              .replace(/\/.*$/, ""),
+          )
+          .filter((d) => d.length > 0 && d.length <= 253 && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)),
+      ),
+    );
     const { error } = await supabase
       .from("chatbots")
       .update({
@@ -147,11 +164,15 @@ const ChatbotDetail = () => {
         is_active: bot.is_active,
         appearance: bot.appearance as any,
         lead_fields: bot.lead_fields as any,
+        allowed_domains: cleanDomains,
       })
       .eq("id", bot.id);
     setSaving(false);
     if (error) toast.error(error.message);
-    else toast.success("Saved");
+    else {
+      setBot({ ...bot, allowed_domains: cleanDomains });
+      toast.success("Saved");
+    }
   };
 
   const retrain = async () => {
@@ -418,6 +439,39 @@ const ChatbotDetail = () => {
                 fields={bot.lead_fields}
                 onChange={(next) => setBot({ ...bot, lead_fields: next })}
               />
+            </div>
+            <div className="space-y-3 border-t border-border pt-6">
+              <div>
+                <Label className="text-base">Allowed domains</Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Restrict where this chatbot can be embedded. One domain per line (e.g. <code>example.com</code>).
+                  Subdomains are matched automatically. Leave empty to allow embedding on any site.
+                </p>
+              </div>
+              <textarea
+                className="w-full min-h-[100px] rounded-md border border-border bg-background px-3 py-2 text-sm font-mono"
+                placeholder={"example.com\nshop.example.com"}
+                value={(bot.allowed_domains || []).join("\n")}
+                onChange={(e) =>
+                  setBot({
+                    ...bot,
+                    allowed_domains: e.target.value
+                      .split(/[\n,]+/)
+                      .map((d) => d.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+              {(bot.allowed_domains?.length ?? 0) === 0 ? (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  ⚠️ No domain restrictions — anyone with your embed code can use this chatbot on any website.
+                </p>
+              ) : (
+                <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                  ✓ Embed will only work on {bot.allowed_domains.length} authorized domain
+                  {bot.allowed_domains.length === 1 ? "" : "s"}.
+                </p>
+              )}
             </div>
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>

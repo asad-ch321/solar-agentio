@@ -14,6 +14,26 @@ const json = (body: unknown, status = 200) =>
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function originHost(req: Request): string | null {
+  const o = req.headers.get("origin") || req.headers.get("referer");
+  if (!o) return null;
+  try {
+    return new URL(o).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+function isDomainAllowed(host: string | null, allowed: string[] | null | undefined): boolean {
+  if (!allowed || allowed.length === 0) return true;
+  if (!host) return false;
+  return allowed.some((d) => {
+    const norm = String(d).toLowerCase().trim().replace(/^www\./, "").replace(/^https?:\/\//, "");
+    if (!norm) return false;
+    return host === norm || host.endsWith("." + norm);
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -61,12 +81,18 @@ Deno.serve(async (req) => {
     // Validate chatbot exists & is active
     const { data: bot, error: botErr } = await admin
       .from("chatbots")
-      .select("id, is_active")
+      .select("id, is_active, allowed_domains")
       .eq("id", chatbot_id)
       .maybeSingle();
 
     if (botErr || !bot) return json({ error: "Chatbot not found" }, 404);
     if (!bot.is_active) return json({ error: "Chatbot is disabled" }, 403);
+
+    // Domain whitelist enforcement
+    const host = originHost(req);
+    if (!isDomainAllowed(host, bot.allowed_domains as string[] | null)) {
+      return json({ error: "This chatbot is not authorized for this domain." }, 403);
+    }
 
     const unansweredClean =
       typeof unanswered_question === "string" && unanswered_question.trim().length > 0
