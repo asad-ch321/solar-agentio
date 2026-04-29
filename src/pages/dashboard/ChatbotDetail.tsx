@@ -63,6 +63,7 @@ type Bot = {
   source_url: string | null;
   last_crawled_at: string | null;
   crawl_status: string;
+  allowed_domains: string[];
 };
 
 type Lead = {
@@ -113,6 +114,7 @@ const ChatbotDetail = () => {
         ...raw,
         appearance: normalizeAppearance(raw.appearance),
         lead_fields: normalizeLeadFields(raw.lead_fields),
+        allowed_domains: Array.isArray(raw.allowed_domains) ? raw.allowed_domains : [],
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
@@ -139,6 +141,21 @@ const ChatbotDetail = () => {
   const save = async () => {
     if (!bot) return;
     setSaving(true);
+    // Normalize allowed_domains: lowercase, strip protocol/www, dedupe, drop empties.
+    const cleanDomains = Array.from(
+      new Set(
+        (bot.allowed_domains || [])
+          .map((d) =>
+            String(d || "")
+              .trim()
+              .toLowerCase()
+              .replace(/^https?:\/\//, "")
+              .replace(/^www\./, "")
+              .replace(/\/.*$/, ""),
+          )
+          .filter((d) => d.length > 0 && d.length <= 253 && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)),
+      ),
+    );
     const { error } = await supabase
       .from("chatbots")
       .update({
@@ -147,11 +164,15 @@ const ChatbotDetail = () => {
         is_active: bot.is_active,
         appearance: bot.appearance as any,
         lead_fields: bot.lead_fields as any,
+        allowed_domains: cleanDomains,
       })
       .eq("id", bot.id);
     setSaving(false);
     if (error) toast.error(error.message);
-    else toast.success("Saved");
+    else {
+      setBot({ ...bot, allowed_domains: cleanDomains });
+      toast.success("Saved");
+    }
   };
 
   const retrain = async () => {
