@@ -440,6 +440,39 @@ const ChatbotDetail = () => {
                 onChange={(next) => setBot({ ...bot, lead_fields: next })}
               />
             </div>
+            <div className="space-y-3 border-t border-border pt-6">
+              <div>
+                <Label className="text-base">Allowed domains</Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Restrict where this chatbot can be embedded. One domain per line (e.g. <code>example.com</code>).
+                  Subdomains are matched automatically. Leave empty to allow embedding on any site.
+                </p>
+              </div>
+              <textarea
+                className="w-full min-h-[100px] rounded-md border border-border bg-background px-3 py-2 text-sm font-mono"
+                placeholder={"example.com\nshop.example.com"}
+                value={(bot.allowed_domains || []).join("\n")}
+                onChange={(e) =>
+                  setBot({
+                    ...bot,
+                    allowed_domains: e.target.value
+                      .split(/[\n,]+/)
+                      .map((d) => d.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+              {(bot.allowed_domains?.length ?? 0) === 0 ? (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  ⚠️ No domain restrictions — anyone with your embed code can use this chatbot on any website.
+                </p>
+              ) : (
+                <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                  ✓ Embed will only work on {bot.allowed_domains.length} authorized domain
+                  {bot.allowed_domains.length === 1 ? "" : "s"}.
+                </p>
+              )}
+            </div>
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
