@@ -11,6 +11,7 @@ export const Footer = () => (
       <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
         <Link to="/privacy" className="transition-colors hover:text-foreground">Privacy Policy</Link>
         <Link to="/terms" className="transition-colors hover:text-foreground">Terms of Service</Link>
+        <Link to="/refund" className="transition-colors hover:text-foreground">Refund Policy</Link>
         <Link to="/contact" className="transition-colors hover:text-foreground">Contact</Link>
         <a href="mailto:support@crawlbotai.com" className="transition-colors hover:text-foreground">support@crawlbotai.com</a>
       </nav>
