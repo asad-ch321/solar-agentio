@@ -24,8 +24,12 @@ const Auth = () => {
   const [googleLoading, setGoogleLoading] = useState(false);
 
   useEffect(() => {
-    if (user) navigate("/dashboard", { replace: true });
-  }, [user, navigate]);
+    if (user) {
+      const plan = params.get("plan");
+      const dest = plan ? `/dashboard/billing?plan=${plan}` : "/dashboard";
+      navigate(dest, { replace: true });
+    }
+  }, [user, navigate, params]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

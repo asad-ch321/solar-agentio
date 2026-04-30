@@ -10,9 +10,11 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCrawler } from "@/hooks/useCrawler";
+import { useProfile } from "@/hooks/useProfile";
 
 const NewChatbot = () => {
   const { user } = useAuth();
+  const { chatbotLimit } = useProfile();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [welcome, setWelcome] = useState("Hi! How can I help you today?");
@@ -51,6 +53,18 @@ const NewChatbot = () => {
     if (!user) return;
     if (!knowledge.trim()) {
       toast.error("Please import a website first so the AI knows what to answer.");
+      return;
+    }
+    // Enforce chatbot quota before insert.
+    const { count } = await supabase
+      .from("chatbots")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id);
+    if ((count ?? 0) >= chatbotLimit) {
+      toast.error(
+        `Your plan allows ${chatbotLimit} chatbot${chatbotLimit === 1 ? "" : "s"}. Upgrade to add more.`,
+        { action: { label: "Upgrade", onClick: () => navigate("/dashboard/billing") } }
+      );
       return;
     }
     setLoading(true);

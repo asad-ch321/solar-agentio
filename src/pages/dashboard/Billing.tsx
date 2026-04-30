@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Check, CreditCard, Sparkles, Zap, Plus, ExternalLink, Loader2 } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ type BotUsage = { id: string; name: string; credits_used: number };
 
 const Billing = () => {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { profile, creditLimit } = useProfile();
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [bots, setBots] = useState<BotUsage[]>([]);
@@ -33,6 +35,20 @@ const Billing = () => {
   const isAnnual = cycle === "annual";
   const { openCheckout, loading: checkoutLoading } = usePaddleCheckout();
   const { subscription, isActive } = useSubscription(user?.id);
+
+  // Auto-open checkout when arriving from landing pricing CTA (?plan=pro|business).
+  useEffect(() => {
+    const planParam = searchParams.get("plan");
+    if (!user || !planParam) return;
+    if (planParam === "pro" || planParam === "business") {
+      handleSubscribe(planParam);
+      // strip the param so a refresh doesn't reopen.
+      const next = new URLSearchParams(searchParams);
+      next.delete("plan");
+      setSearchParams(next, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, searchParams.get("plan")]);
 
   // Effective plan: paid plan from subscription if active, else profile plan, else free.
   const currentPlan: PlanId = (isActive && subscription
