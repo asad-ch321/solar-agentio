@@ -1,16 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check, CreditCard, Sparkles, Zap, Plus } from "lucide-react";
+import { Check, CreditCard, Sparkles, Zap, Plus, ExternalLink, Loader2 } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -23,6 +15,10 @@ import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { PLANS, CREDIT_ADDON, type PlanId } from "@/lib/plans";
+import { usePaddleCheckout } from "@/hooks/usePaddleCheckout";
+import { useSubscription } from "@/hooks/useSubscription";
+import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
+import { toast } from "sonner";
 
 type BillingCycle = "monthly" | "annual";
 
@@ -31,13 +27,17 @@ type BotUsage = { id: string; name: string; credits_used: number };
 const Billing = () => {
   const { user } = useAuth();
   const { profile, creditLimit } = useProfile();
-  const [showUpgrade, setShowUpgrade] = useState(false);
-  const [showAddon, setShowAddon] = useState(false);
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
-  const [targetPlan, setTargetPlan] = useState<"pro" | "business">("pro");
   const [bots, setBots] = useState<BotUsage[]>([]);
-  const currentPlan = profile?.plan ?? "free";
+  const [portalLoading, setPortalLoading] = useState(false);
   const isAnnual = cycle === "annual";
+  const { openCheckout, loading: checkoutLoading } = usePaddleCheckout();
+  const { subscription, isActive } = useSubscription(user?.id);
+
+  // Effective plan: paid plan from subscription if active, else profile plan, else free.
+  const currentPlan: PlanId = (isActive && subscription
+    ? (subscription.price_id.startsWith("business") ? "business" : "pro")
+    : (profile?.plan as PlanId)) ?? "free";
 
   useEffect(() => {
     if (!user) return;
@@ -50,8 +50,59 @@ const Billing = () => {
     })();
   }, [user]);
 
+  const handleSubscribe = async (plan: "pro" | "business") => {
+    if (!user) {
+      toast.error("Please sign in first");
+      return;
+    }
+    const priceId = `${plan}_${isAnnual ? "yearly" : "monthly"}`;
+    try {
+      await openCheckout({
+        priceId,
+        customerEmail: user.email,
+        customData: { userId: user.id },
+      });
+    } catch (e) {
+      toast.error(`Checkout failed: ${(e as Error).message}`);
+    }
+  };
+
+  const handleBuyCredits = async () => {
+    if (!user) {
+      toast.error("Please sign in first");
+      return;
+    }
+    try {
+      await openCheckout({
+        priceId: "credits_10k",
+        customerEmail: user.email,
+        customData: { userId: user.id },
+      });
+    } catch (e) {
+      toast.error(`Checkout failed: ${(e as Error).message}`);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    setPortalLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("customer-portal");
+      if (error) throw error;
+      const url = data?.subscriptionUrls?.[0]?.cancelSubscription
+        ?? data?.subscriptionUrls?.[0]?.updateSubscriptionPaymentMethod
+        ?? data?.overviewUrl;
+      if (url) window.open(url, "_blank");
+      else toast.error("Could not open the billing portal");
+    } catch (e) {
+      toast.error(`Could not open portal: ${(e as Error).message}`);
+    } finally {
+      setPortalLoading(false);
+    }
+  };
+
   return (
     <DashboardLayout>
+      <PaymentTestModeBanner />
       <div className="space-y-6">
         <div>
           <h1 className="font-display text-3xl font-bold">Billing</h1>
@@ -65,9 +116,31 @@ const Billing = () => {
               <p className="mt-1 font-display text-2xl font-bold capitalize">
                 {currentPlan}
               </p>
+              {subscription && isActive && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {subscription.cancel_at_period_end
+                    ? `Cancels on ${new Date(subscription.current_period_end!).toLocaleDateString()}`
+                    : subscription.current_period_end
+                      ? `Renews on ${new Date(subscription.current_period_end).toLocaleDateString()}`
+                      : null}
+                </p>
+              )}
             </div>
-            <div className="rounded-full bg-secondary px-3 py-1 text-xs font-medium uppercase tracking-wide">
-              {currentPlan}
+            <div className="flex items-center gap-2">
+              <div className="rounded-full bg-secondary px-3 py-1 text-xs font-medium uppercase tracking-wide">
+                {currentPlan}
+              </div>
+              {subscription && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleManageSubscription}
+                  disabled={portalLoading}
+                >
+                  {portalLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ExternalLink className="h-3 w-3" />}
+                  <span className="ml-1">Manage</span>
+                </Button>
+              )}
             </div>
           </div>
           <div className="mt-6 space-y-3">
@@ -193,13 +266,13 @@ const Billing = () => {
                   <Button
                     className="mt-6 w-full"
                     variant={p.highlighted ? "default" : "outline"}
-                    onClick={() => {
-                      setTargetPlan(p.id as Exclude<PlanId, "free">);
-                      setShowUpgrade(true);
-                    }}
+                    onClick={() => handleSubscribe(p.id as "pro" | "business")}
+                    disabled={checkoutLoading}
                   >
-                    <Zap className="mr-2 h-4 w-4" />
-                    Upgrade to {p.name}
+                    {checkoutLoading
+                      ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      : <Zap className="mr-2 h-4 w-4" />}
+                    {currentPlan === "free" ? `Subscribe to ${p.name}` : `Switch to ${p.name}`}
                   </Button>
                 ) : (
                   <Button variant="outline" className="mt-6 w-full" disabled>
@@ -224,8 +297,11 @@ const Billing = () => {
                 </p>
               </div>
             </div>
-            <Button onClick={() => setShowAddon(true)}>
-              <Plus className="mr-2 h-4 w-4" /> Buy credits
+            <Button onClick={handleBuyCredits} disabled={checkoutLoading}>
+              {checkoutLoading
+                ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                : <Plus className="mr-2 h-4 w-4" />}
+              Buy credits
             </Button>
           </div>
         </div>
@@ -253,36 +329,6 @@ const Billing = () => {
           </Table>
         </div>
       </div>
-
-      <Dialog open={showUpgrade} onOpenChange={setShowUpgrade}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Upgrade to {targetPlan === "pro" ? "Pro" : "Business"} ({isAnnual ? "annual" : "monthly"})
-            </DialogTitle>
-            <DialogDescription>
-              Paid plans are launching soon. We'll email you the moment Pro checkout is live so you can keep your spot.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowUpgrade(false)}>Got it</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showAddon} onOpenChange={setShowAddon}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{CREDIT_ADDON.label} — ${CREDIT_ADDON.priceUsd}</DialogTitle>
-            <DialogDescription>
-              Credit top-ups are launching soon. We'll email you the moment one-click purchase is live.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddon(false)}>Got it</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </DashboardLayout>
   );
 };
