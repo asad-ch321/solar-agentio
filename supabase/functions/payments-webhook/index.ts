@@ -55,6 +55,10 @@ async function handleSubscriptionCreated(data: any, env: PaddleEnv) {
     await getSupabase().from('profiles')
       .update({ plan, credits_used: 0, updated_at: new Date().toISOString() })
       .eq('id', userId);
+    // Per-chatbot credit usage is the real meter — reset every bot too.
+    await getSupabase().from('chatbots')
+      .update({ credits_used: 0, credits_reset_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq('user_id', userId);
   }
 }
 
@@ -84,6 +88,9 @@ async function handleSubscriptionUpdated(data: any, env: PaddleEnv) {
       await getSupabase().from('profiles')
         .update({ plan, credits_used: 0, updated_at: new Date().toISOString() })
         .eq('id', userId);
+      await getSupabase().from('chatbots')
+        .update({ credits_used: 0, credits_reset_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq('user_id', userId);
     }
   }
 }
