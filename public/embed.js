@@ -12,8 +12,8 @@
 
   var SCRIPT_SRC = script.src || "";
   var ORIGIN = SCRIPT_SRC ? new URL(SCRIPT_SRC).origin : window.location.origin;
-  var SUPABASE_URL = "https://lmocaczewncwpamyrdwq.supabase.co";
-  var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxtb2NhY3pld25jd3BhbXlyZHdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3NTg4NjksImV4cCI6MjA5MjMzNDg2OX0.HAnSE-5tSQps9nk5O0AlTTddABYeXEfpikNJjfIbiLw";
+  var SUPABASE_URL = "https://tyvdoeqalznxikjewmzt.supabase.co";
+  var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5dmRvZXFhbHpueGlramV3bXp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3ODYxMzQsImV4cCI6MjA5MjM2MjEzNH0.UtRmr0MVE5f8FQFbEI-c0B6PhxjgPspXyKPl4Bi4NRw";
   var AUTH_HEADERS = {
     "apikey": SUPABASE_ANON_KEY,
     "Authorization": "Bearer " + SUPABASE_ANON_KEY,
