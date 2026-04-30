@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Check, CreditCard, Sparkles, Zap, Plus, ExternalLink, Loader2 } from "lucide-react";
+import { Check, CreditCard, Sparkles, Zap, Plus, ExternalLink, Loader2, AlertTriangle } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -19,18 +19,28 @@ import { PLANS, CREDIT_ADDON, type PlanId } from "@/lib/plans";
 import { usePaddleCheckout } from "@/hooks/usePaddleCheckout";
 import { useSubscription } from "@/hooks/useSubscription";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
+import { getPaddleEnvironment } from "@/lib/paddle";
 import { toast } from "sonner";
 
 type BillingCycle = "monthly" | "annual";
 
 type BotUsage = { id: string; name: string; credits_used: number };
+type Txn = {
+  id: string;
+  description: string | null;
+  amount_cents: number;
+  currency: string;
+  status: string;
+  occurred_at: string;
+};
 
 const Billing = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { profile, creditLimit } = useProfile();
+  const { profile, creditLimit, refreshProfile } = useProfile();
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [bots, setBots] = useState<BotUsage[]>([]);
+  const [txns, setTxns] = useState<Txn[]>([]);
   const [portalLoading, setPortalLoading] = useState(false);
   const isAnnual = cycle === "annual";
   const { openCheckout, loading: checkoutLoading } = usePaddleCheckout();
@@ -63,8 +73,38 @@ const Billing = () => {
         .select("id,name,credits_used")
         .order("created_at", { ascending: false });
       setBots((data as BotUsage[]) ?? []);
+      const { data: t } = await supabase
+        .from("transactions")
+        .select("id,description,amount_cents,currency,status,occurred_at")
+        .eq("user_id", user.id)
+        .eq("environment", getPaddleEnvironment())
+        .order("occurred_at", { ascending: false })
+        .limit(20);
+      setTxns((t as Txn[]) ?? []);
     })();
-  }, [user]);
+  }, [user, subscription?.id]);
+
+  // Refresh profile when subscription changes (webhook updates plan).
+  useEffect(() => {
+    if (subscription) void refreshProfile();
+  }, [subscription?.status, subscription?.price_id, refreshProfile]);
+
+  // Detect successful checkout return → poll until webhook updates plan.
+  useEffect(() => {
+    if (searchParams.get("checkout") !== "success") return;
+    let attempts = 0;
+    const t = setInterval(async () => {
+      attempts++;
+      await refreshProfile();
+      if (attempts >= 6) clearInterval(t);
+    }, 1500);
+    toast.success("Payment received — updating your plan…");
+    const next = new URLSearchParams(searchParams);
+    next.delete("checkout");
+    setSearchParams(next, { replace: true });
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSubscribe = async (plan: "pro" | "business") => {
     if (!user) {
@@ -102,7 +142,8 @@ const Billing = () => {
   const handleManageSubscription = async () => {
     setPortalLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("customer-portal");
+      const env = getPaddleEnvironment();
+      const { data, error } = await supabase.functions.invoke(`customer-portal?env=${env}`);
       if (error) throw error;
       const url = data?.subscriptionUrls?.[0]?.cancelSubscription
         ?? data?.subscriptionUrls?.[0]?.updateSubscriptionPaymentMethod
@@ -124,6 +165,22 @@ const Billing = () => {
           <h1 className="font-display text-3xl font-bold">Billing</h1>
           <p className="text-muted-foreground">Manage your plan and view payment history.</p>
         </div>
+
+        {subscription?.status === "past_due" && (
+          <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
+            <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-destructive" />
+            <div className="flex-1">
+              <p className="font-semibold text-destructive">Payment failed</p>
+              <p className="mt-1 text-muted-foreground">
+                We couldn't charge your card for this billing period. Your account has been moved to the Free plan.
+                Update your payment method to restore Pro access.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={handleManageSubscription} disabled={portalLoading}>
+              Update payment
+            </Button>
+          </div>
+        )}
 
         <div className="rounded-xl border border-border bg-card p-6">
           <div className="flex items-start justify-between gap-4">
