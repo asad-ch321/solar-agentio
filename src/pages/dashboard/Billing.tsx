@@ -393,11 +393,28 @@ const Billing = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <TableRow>
-                <TableCell colSpan={3} className="py-10 text-center text-sm text-muted-foreground">
-                  No payments yet.
-                </TableCell>
-              </TableRow>
+              {txns.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={3} className="py-10 text-center text-sm text-muted-foreground">
+                    No payments yet.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                txns.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {new Date(t.occurred_at).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell className="text-sm">{t.description ?? "Payment"}</TableCell>
+                    <TableCell className="text-right text-sm font-medium">
+                      {(t.amount_cents / 100).toLocaleString(undefined, {
+                        style: "currency",
+                        currency: t.currency || "USD",
+                      })}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
