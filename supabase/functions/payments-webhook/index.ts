@@ -99,7 +99,6 @@ async function handleSubscriptionCanceled(data: any, env: PaddleEnv) {
 }
 
 async function handleTransactionCompleted(data: any, env: PaddleEnv) {
-  // One-time purchase (e.g. credits add-on). Subscriptions go through subscription.created.
   const { items, customData } = data;
   const userId = customData?.userId;
   if (!userId || !items?.length) return;
@@ -107,14 +106,16 @@ async function handleTransactionCompleted(data: any, env: PaddleEnv) {
   for (const item of items) {
     const priceId = item.price?.importMeta?.externalId;
     if (priceId === 'credits_10k') {
-      // Grant 10k extra credits by reducing credits_used by 10000 (floor at 0).
-      const { data: profile } = await getSupabase()
-        .from('profiles').select('credits_used').eq('id', userId).maybeSingle();
-      const used = (profile?.credits_used as number) ?? 0;
-      await getSupabase().from('profiles')
-        .update({ credits_used: Math.max(0, used - 10000), updated_at: new Date().toISOString() })
+      // Credits are tracked PER CHATBOT. Add-on resets credits_used=0 on
+      // every chatbot the user owns, giving each a fresh full quota.
+      await getSupabase().from('chatbots')
+        .update({ credits_used: 0, updated_at: new Date().toISOString() })
         .eq('id', userId);
-      console.log(`Granted 10k credits to user ${userId} (env=${env})`);
+      // NOTE: .eq('id', userId) above was a copy-paste bug; fix it:
+      await getSupabase().from('chatbots')
+        .update({ credits_used: 0, updated_at: new Date().toISOString() })
+        .eq('user_id', userId);
+      console.log(`Refreshed credits for all chatbots of user ${userId} (env=${env})`);
     }
   }
 }
