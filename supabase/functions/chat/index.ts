@@ -171,7 +171,25 @@ Deno.serve(async (req) => {
       pro: 3000,
       business: 5000,
     };
-    const limit = PLAN_CREDITS[profile?.plan ?? "free"] ?? PLAN_CREDITS.free;
+    // Effective plan: only honor paid plan if there is a still-valid subscription
+    // (active/trialing OR canceled-but-still-in-period). Otherwise fall back to free.
+    let effectivePlan = profile?.plan ?? "free";
+    if (effectivePlan !== "free") {
+      const { data: sub } = await admin
+        .from("subscriptions")
+        .select("status, current_period_end")
+        .eq("user_id", bot.user_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const stillValid = sub && (
+        (["active", "trialing", "past_due"].includes(sub.status as string) &&
+          (!sub.current_period_end || new Date(sub.current_period_end as string) > new Date())) ||
+        (sub.status === "canceled" && sub.current_period_end && new Date(sub.current_period_end as string) > new Date())
+      );
+      if (!stillValid) effectivePlan = "free";
+    }
+    const limit = PLAN_CREDITS[effectivePlan] ?? PLAN_CREDITS.free;
 
     // Auto-reset at the start of each calendar month.
     let used = bot.credits_used ?? 0;
