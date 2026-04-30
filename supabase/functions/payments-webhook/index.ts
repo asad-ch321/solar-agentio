@@ -110,10 +110,6 @@ async function handleTransactionCompleted(data: any, env: PaddleEnv) {
       // every chatbot the user owns, giving each a fresh full quota.
       await getSupabase().from('chatbots')
         .update({ credits_used: 0, updated_at: new Date().toISOString() })
-        .eq('id', userId);
-      // NOTE: .eq('id', userId) above was a copy-paste bug; fix it:
-      await getSupabase().from('chatbots')
-        .update({ credits_used: 0, updated_at: new Date().toISOString() })
         .eq('user_id', userId);
       console.log(`Refreshed credits for all chatbots of user ${userId} (env=${env})`);
     }
