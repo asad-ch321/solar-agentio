@@ -25,9 +25,11 @@ const Privacy = () => (
 
       <Section title="1. Introduction">
         <p>
-          CrawlBot AI is a platform that turns your website into a 24/7 lead generation
-          assistant. We crawl your site, train an AI chatbot on the content, and capture
-          visitor leads on your behalf.
+          CrawlBot AI ("we", "us") is the data controller responsible for personal
+          data processed in connection with your CrawlBot AI account and use of our
+          service. CrawlBot AI is a platform that turns your website into a 24/7 lead
+          generation assistant — we crawl your site, train an AI chatbot on the
+          content, and capture visitor leads on your behalf.
         </p>
         <p>
           This Privacy Policy explains what data we collect, how we use it, and the
@@ -93,9 +95,10 @@ const Privacy = () => (
         <Bullets
           items={[
             <><strong className="text-foreground">Supabase</strong> — database and infrastructure hosting.</>,
-            <><strong className="text-foreground">Paddle</strong> — payment processing.</>,
+            <><strong className="text-foreground">Paddle</strong> — our Merchant of Record. Paddle handles the sale of our subscriptions, payment processing, subscription management, tax compliance, invoicing, and refunds. See Paddle's <a className="text-primary underline" href="https://www.paddle.com/legal/privacy" target="_blank" rel="noreferrer">privacy notice</a>.</>,
             <><strong className="text-foreground">Google</strong> — authentication (sign-in).</>,
             <><strong className="text-foreground">Gemini AI</strong> — generates chatbot responses.</>,
+            <>We may also share data with professional advisers (legal, accounting) and authorities where required by law.</>,
           ]}
         />
       </Section>

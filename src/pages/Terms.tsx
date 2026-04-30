@@ -92,8 +92,20 @@ const Terms = () => (
           items={[
             "Subscriptions are billed monthly or annually.",
             "Subscriptions auto-renew unless cancelled.",
-            "Refund policy: 7-day money back guarantee on first payment.",
-            "No refunds after 7 days.",
+            <>
+              Our order process, payments, billing, tax, and refunds are handled by
+              our online reseller Paddle.com. Paddle.com is the Merchant of Record for
+              all our orders. Paddle provides all customer service inquiries and
+              handles returns. See Paddle's{" "}
+              <a className="text-primary underline" href="https://www.paddle.com/legal/checkout-buyer-terms" target="_blank" rel="noreferrer">
+                Buyer Terms
+              </a>{" "}
+              for full details.
+            </>,
+            <>
+              Refunds: 30-day money-back guarantee. See our{" "}
+              <a className="text-primary underline" href="/refund">Refund Policy</a>.
+            </>,
             "Downgrades take effect at the next billing cycle.",
             "Upgrades take effect immediately.",
           ]}
@@ -106,7 +118,6 @@ const Terms = () => (
             "Credits reset every month on your billing date.",
             "Unused credits do not carry forward to the next month.",
             "Additional credits cannot be purchased separately.",
-            "Credits are non-refundable.",
           ]}
         />
       </Section>
@@ -138,7 +149,6 @@ const Terms = () => (
             "You can cancel your account anytime from the dashboard.",
             "We reserve the right to terminate accounts that violate these terms.",
             "Upon termination, your data will be deleted within 30 days.",
-            "Active subscriptions are not refunded upon termination.",
           ]}
         />
       </Section>

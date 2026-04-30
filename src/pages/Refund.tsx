@@ -24,16 +24,20 @@ const Refund = () => (
 
       <Section title="2. Eligibility">
         <p>
-          You can request a refund within <strong>14 days</strong> of your initial paid
-          subscription or renewal. To qualify, your account must not have exceeded
-          reasonable usage limits (for example, more than 25% of monthly message
-          credits consumed).
+          We offer a <strong>30-day money-back guarantee</strong>. You can request a
+          full refund within 30 days of your initial paid subscription or any renewal,
+          for any reason.
         </p>
       </Section>
 
       <Section title="3. How to request a refund">
         <p>
-          Email{" "}
+          Refunds are handled by our payment provider, Paddle, who is the Merchant of
+          Record for all CrawlBot AI orders. To request a refund, visit{" "}
+          <a className="text-primary underline" href="https://paddle.net" target="_blank" rel="noreferrer">
+            paddle.net
+          </a>{" "}
+          and look up your order, or email{" "}
           <a className="text-primary underline" href="mailto:support@crawlbotai.com">
             support@crawlbotai.com
           </a>{" "}
@@ -51,15 +55,7 @@ const Refund = () => (
         </p>
       </Section>
 
-      <Section title="5. Non-refundable items">
-        <p>
-          One-time add-ons, custom integrations, and any usage beyond included monthly
-          credits are non-refundable. Refunds are not issued for partial months after
-          the 14-day window.
-        </p>
-      </Section>
-
-      <Section title="6. Cancellations">
+      <Section title="5. Cancellations">
         <p>
           You can cancel your subscription anytime from the Billing page. Cancellation
           stops future renewals — you will keep access until the end of your current
@@ -67,7 +63,7 @@ const Refund = () => (
         </p>
       </Section>
 
-      <Section title="7. Contact">
+      <Section title="6. Contact">
         <p>
           For any refund or billing questions, reach us at{" "}
           <a className="text-primary underline" href="mailto:support@crawlbotai.com">
