@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { PLANS, CREDIT_ADDON } from "@/lib/plans";
+import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 
 type BillingCycle = "monthly" | "annual";
 
@@ -12,6 +13,7 @@ export const Pricing = () => {
 
   return (
     <section id="pricing" className="bg-secondary/40 py-24">
+      <PaymentTestModeBanner />
       <div className="container">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="font-display text-4xl font-bold tracking-tight md:text-5xl">
