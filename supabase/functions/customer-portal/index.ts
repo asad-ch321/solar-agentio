@@ -29,10 +29,14 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const url = new URL(req.url);
+    const envParam = url.searchParams.get('env');
+    const env: PaddleEnv = envParam === 'live' ? 'live' : envParam === 'sandbox' ? 'sandbox' : 'sandbox';
     const { data: sub } = await admin
       .from('subscriptions')
       .select('paddle_customer_id, paddle_subscription_id, environment')
       .eq('user_id', user.id)
+      .eq('environment', env)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

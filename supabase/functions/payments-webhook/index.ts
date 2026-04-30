@@ -19,6 +19,30 @@ function priceIdToPlan(priceId: string): 'pro' | 'business' | null {
   return null;
 }
 
+// Plan limits — keep in sync with src/lib/plans.ts
+const PLAN_CHATBOT_LIMITS: Record<string, number> = { free: 1, pro: 3, business: 10 };
+
+// Auto-disable chatbots beyond the new plan's limit (keeps newest active first
+// — i.e. disables the oldest extras). Used after a downgrade.
+async function enforceChatbotLimit(userId: string, plan: string) {
+  const limit = PLAN_CHATBOT_LIMITS[plan] ?? 1;
+  const { data: bots } = await getSupabase()
+    .from('chatbots')
+    .select('id, is_active, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  if (!bots) return;
+  const overflow = bots.slice(limit);
+  const toDisable = overflow.filter((b: any) => b.is_active).map((b: any) => b.id);
+  if (toDisable.length) {
+    await getSupabase()
+      .from('chatbots')
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .in('id', toDisable);
+    console.log(`Auto-disabled ${toDisable.length} chatbots for user ${userId} (plan=${plan})`);
+  }
+}
+
 async function handleSubscriptionCreated(data: any, env: PaddleEnv) {
   const { id, customerId, items, status, currentBillingPeriod, customData } = data;
   const userId = customData?.userId;
@@ -59,6 +83,7 @@ async function handleSubscriptionCreated(data: any, env: PaddleEnv) {
     await getSupabase().from('chatbots')
       .update({ credits_used: 0, credits_reset_at: new Date().toISOString(), updated_at: new Date().toISOString() })
       .eq('user_id', userId);
+    await enforceChatbotLimit(userId, plan);
   }
 }
 
@@ -78,6 +103,24 @@ async function handleSubscriptionUpdated(data: any, env: PaddleEnv) {
     .eq('paddle_subscription_id', id)
     .eq('environment', env);
 
+  // past_due → immediate downgrade per product policy.
+  if (status === 'past_due') {
+    // Look up the user via the subscription row (customData may be missing on updates).
+    const { data: subRow } = await getSupabase()
+      .from('subscriptions')
+      .select('user_id')
+      .eq('paddle_subscription_id', id)
+      .eq('environment', env)
+      .maybeSingle();
+    const uid = subRow?.user_id ?? customData?.userId;
+    if (uid) {
+      await getSupabase().from('profiles')
+        .update({ plan: 'free', updated_at: new Date().toISOString() })
+        .eq('id', uid);
+      await enforceChatbotLimit(uid as string, 'free');
+    }
+  }
+
   // Plan change (upgrade/downgrade) — apply the new tier and reset credits
   // for the new billing cycle. Skip if scheduled to cancel.
   const newPriceId = items?.[0]?.price?.importMeta?.externalId;
@@ -91,6 +134,7 @@ async function handleSubscriptionUpdated(data: any, env: PaddleEnv) {
       await getSupabase().from('chatbots')
         .update({ credits_used: 0, credits_reset_at: new Date().toISOString(), updated_at: new Date().toISOString() })
         .eq('user_id', userId);
+      await enforceChatbotLimit(userId, plan);
     }
   }
 }
@@ -106,15 +150,35 @@ async function handleSubscriptionCanceled(data: any, env: PaddleEnv) {
 }
 
 async function handleTransactionCompleted(data: any, env: PaddleEnv) {
-  const { items, customData } = data;
+  const { id, customerId, subscriptionId, items, customData, details, invoiceNumber } = data;
   const userId = customData?.userId;
   if (!userId || !items?.length) return;
 
+  // 1. Record the payment in transactions table for billing history.
+  const totals = details?.totals ?? {};
+  const amountCents = parseInt(totals.grandTotal ?? totals.total ?? '0', 10) || 0;
+  const currency = totals.currencyCode ?? 'USD';
+  const description =
+    items.map((i: any) => i.price?.description || i.price?.name || i.price?.importMeta?.externalId).filter(Boolean).join(', ')
+    || (invoiceNumber ? `Invoice ${invoiceNumber}` : 'Payment');
+
+  await getSupabase().from('transactions').upsert({
+    user_id: userId,
+    paddle_transaction_id: id,
+    paddle_customer_id: customerId,
+    paddle_subscription_id: subscriptionId ?? null,
+    description,
+    amount_cents: amountCents,
+    currency,
+    status: 'completed',
+    environment: env,
+    occurred_at: new Date().toISOString(),
+  }, { onConflict: 'paddle_transaction_id' });
+
+  // 2. Handle credit add-on: reset every chatbot's credits.
   for (const item of items) {
     const priceId = item.price?.importMeta?.externalId;
     if (priceId === 'credits_10k') {
-      // Credits are tracked PER CHATBOT. Add-on resets credits_used=0 on
-      // every chatbot the user owns, giving each a fresh full quota.
       await getSupabase().from('chatbots')
         .update({ credits_used: 0, updated_at: new Date().toISOString() })
         .eq('user_id', userId);
