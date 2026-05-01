@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
-import { PLANS, CREDIT_ADDON } from "@/lib/plans";
+import { PLANS } from "@/lib/plans";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 
 type BillingCycle = "monthly" | "annual";
@@ -130,15 +130,6 @@ export const Pricing = () => {
           })}
         </div>
 
-        <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-border bg-card p-6 text-center">
-          <p className="text-sm font-semibold uppercase tracking-wide text-primary">Need more messages?</p>
-          <p className="mt-2 font-display text-2xl font-bold">
-            {CREDIT_ADDON.label} for ${CREDIT_ADDON.priceUsd}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            One-time top-up. Available from the billing dashboard once you're signed in.
-          </p>
-        </div>
       </div>
     </section>
   );
