@@ -1,7 +1,7 @@
 const steps = [
-  { n: "01", title: "Paste Your URL", desc: "Our AI Agent crawls your entire website automatically — up to 100 pages, sitemap-aware." },
-  { n: "02", title: "Capture Leads First", desc: "Bot greets visitors, gets their info conversationally — no awkward forms." },
-  { n: "03", title: "Answer & Convert", desc: "AI answers from your website content 24/7, and flags leads that need follow-up." },
+  { n: "01", title: "Paste your solar business URL", desc: "Drop in your website link — installer, retailer, or consultancy site, sitemap-aware up to 100 pages." },
+  { n: "02", title: "AI crawls your site in minutes", desc: "We learn your panels, pricing, services, and FAQs automatically — no manual setup." },
+  { n: "03", title: "Your chatbot goes live — capturing leads instantly", desc: "Embed one snippet and start qualifying rooftop leads and booking consultations 24/7." },
 ];
 
 export const HowItWorks = () => (
