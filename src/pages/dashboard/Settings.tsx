@@ -214,7 +214,7 @@ const Settings = () => {
           <p className="mt-1 text-sm text-muted-foreground">
             You are on the{" "}
             <span className="font-semibold capitalize text-foreground">{profile?.plan ?? "free"}</span>{" "}
-            plan ({creditLimit.toLocaleString()} credits / month).
+            plan ({creditLimit.toLocaleString()} messages / month).
           </p>
           <Button asChild variant="outline" className="mt-4">
             <a href="/dashboard/billing">Manage billing</a>

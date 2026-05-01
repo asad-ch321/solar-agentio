@@ -32,7 +32,7 @@ export const Hero = () => {
               <a href="#pricing">View pricing</a>
             </Button>
           </div>
-          <p className="mt-6 text-sm text-muted-foreground">500 free credits/month · 1 chatbot included</p>
+          <p className="mt-6 text-sm text-muted-foreground">50 free messages/month · 1 chatbot included</p>
         </div>
       </div>
     </section>

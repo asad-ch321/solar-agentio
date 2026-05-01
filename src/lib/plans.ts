@@ -1,7 +1,7 @@
 // Centralised plan & pricing configuration. Keep this in sync across landing,
 // billing dashboard, and the chat edge function.
 
-export type PlanId = "free" | "pro" | "business";
+export type PlanId = "free" | "starter" | "growth" | "pro";
 
 export type PlanConfig = {
   id: PlanId;
@@ -12,7 +12,7 @@ export type PlanConfig = {
   annualTotal: number;         // USD billed once per year
   savePct?: number;            // discount % for annual
   chatbots: number;            // max chatbots
-  creditsPerChatbot: number;   // credits per chatbot per month
+  messagesPerChatbot: number;  // messages per chatbot per month
   features: string[];
   highlighted?: boolean;
 };
@@ -21,64 +21,80 @@ export const PLANS: PlanConfig[] = [
   {
     id: "free",
     name: "Free",
-    desc: "Perfect to try things out.",
+    desc: "Try SolarChatbot AI free.",
     monthlyPrice: 0,
     annualPrice: 0,
     annualTotal: 0,
     chatbots: 1,
-    creditsPerChatbot: 100,
+    messagesPerChatbot: 50,
     features: [
       "1 chatbot",
-      "100 credits / month",
-      "Basic lead capture",
+      "50 messages / month",
+      "Full embed allowed",
+      "Lead capture included",
       "SolarChatbot AI branding (cannot remove)",
+    ],
+  },
+  {
+    id: "starter",
+    name: "Starter",
+    desc: "For solo solar businesses going live.",
+    monthlyPrice: 29,
+    annualPrice: 24,
+    annualTotal: 290,
+    savePct: 17,
+    chatbots: 1,
+    messagesPerChatbot: 1000,
+    features: [
+      "1 chatbot",
+      "1,000 messages / month",
+      "No watermark",
+      "Lead capture included",
+    ],
+  },
+  {
+    id: "growth",
+    name: "Growth",
+    desc: "For growing solar teams capturing real leads.",
+    monthlyPrice: 59,
+    annualPrice: 49,
+    annualTotal: 590,
+    savePct: 17,
+    chatbots: 3,
+    messagesPerChatbot: 3000,
+    highlighted: true,
+    features: [
+      "3 chatbots",
+      "3,000 messages / month",
+      "Lead qualification",
+      "CRM export",
+      "Priority support",
     ],
   },
   {
     id: "pro",
     name: "Pro",
-    desc: "For growing teams converting real traffic.",
-    monthlyPrice: 49,
-    annualPrice: 41, // $490/year ÷ 12 ≈ $40.83
-    annualTotal: 490,
-    savePct: 17,
-    chatbots: 3,
-    creditsPerChatbot: 1000,
-    highlighted: true,
-    features: [
-      "3 chatbots",
-      "1,000 credits / month",
-      "Everything in Free",
-      "Remove SolarChatbot AI branding",
-      "Appearance customization",
-      "Leads dashboard + XLS export",
-      "Priority support",
-    ],
-  },
-  {
-    id: "business",
-    name: "Business",
-    desc: "For teams that need scale.",
+    desc: "For solar agencies and high-volume installers.",
     monthlyPrice: 99,
-    annualPrice: 83, // $990/year ÷ 12 ≈ $82.50
+    annualPrice: 83,
     annualTotal: 990,
     savePct: 17,
     chatbots: 10,
-    creditsPerChatbot: 2500,
+    messagesPerChatbot: 10000,
     features: [
       "10 chatbots",
-      "2,500 credits / month",
+      "10,000 messages / month",
+      "Appointment booking",
       "Advanced analytics",
       "Priority support",
-      "Everything in Pro",
     ],
   },
 ];
 
 export const CREDIT_ADDON = {
-  credits: 10000,
+  credits: 10000, // legacy field name preserved for billing addon code
   priceUsd: 5,
-  label: "10,000 extra credits",
+  label: "10,000 extra messages",
 };
 
 export const getPlan = (id: string | null | undefined): PlanConfig => {
@@ -86,7 +102,9 @@ export const getPlan = (id: string | null | undefined): PlanConfig => {
 };
 
 export const creditsPerChatbot = (planId: string | null | undefined): number =>
-  getPlan(planId).creditsPerChatbot;
+  getPlan(planId).messagesPerChatbot;
+
+export const messagesPerChatbot = creditsPerChatbot;
 
 export const maxChatbots = (planId: string | null | undefined): number =>
   getPlan(planId).chatbots;

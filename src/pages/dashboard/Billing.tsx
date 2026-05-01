@@ -50,7 +50,7 @@ const Billing = () => {
   useEffect(() => {
     const planParam = searchParams.get("plan");
     if (!user || !planParam) return;
-    if (planParam === "pro" || planParam === "business") {
+    if (planParam === "starter" || planParam === "growth" || planParam === "pro") {
       handleSubscribe(planParam);
       // strip the param so a refresh doesn't reopen.
       const next = new URLSearchParams(searchParams);
@@ -62,7 +62,11 @@ const Billing = () => {
 
   // Effective plan: paid plan from subscription if active, else profile plan, else free.
   const currentPlan: PlanId = (isActive && subscription
-    ? (subscription.price_id.startsWith("business") ? "business" : "pro")
+    ? (subscription.price_id.startsWith("pro")
+        ? "pro"
+        : subscription.price_id.startsWith("growth")
+        ? "growth"
+        : "starter")
     : (profile?.plan as PlanId)) ?? "free";
 
   useEffect(() => {
@@ -106,7 +110,8 @@ const Billing = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSubscribe = async (plan: "pro" | "business") => {
+  type PaidPlanId = "starter" | "growth" | "pro";
+  const handleSubscribe = async (plan: PaidPlanId) => {
     if (!user) {
       toast.error("Please sign in first");
       return;
@@ -218,7 +223,7 @@ const Billing = () => {
           </div>
           <div className="mt-6 space-y-3">
             <p className="text-sm font-medium text-muted-foreground">
-              Credits per chatbot this month — {creditLimit.toLocaleString()} included
+              Messages per chatbot this month — {creditLimit.toLocaleString()} included
             </p>
             {bots.length === 0 ? (
               <p className="text-sm text-muted-foreground">No chatbots yet.</p>
@@ -339,7 +344,7 @@ const Billing = () => {
                   <Button
                     className="mt-6 w-full"
                     variant={p.highlighted ? "default" : "outline"}
-                    onClick={() => handleSubscribe(p.id as "pro" | "business")}
+                    onClick={() => handleSubscribe(p.id as PaidPlanId)}
                     disabled={checkoutLoading}
                   >
                     {checkoutLoading
@@ -374,7 +379,7 @@ const Billing = () => {
               {checkoutLoading
                 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 : <Plus className="mr-2 h-4 w-4" />}
-              Buy credits
+              Buy messages
             </Button>
           </div>
         </div>

@@ -169,11 +169,11 @@ const Dashboard = () => {
                 <Zap className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Credits used this month (all chatbots)</p>
+                <p className="text-sm text-muted-foreground">Messages used this month (all chatbots)</p>
                 <p className="font-display text-xl font-semibold">
                   {totalUsed.toLocaleString()} / {totalLimit.toLocaleString()}
                 </p>
-                <p className="text-xs text-muted-foreground">{creditLimit.toLocaleString()} credits per chatbot</p>
+                <p className="text-xs text-muted-foreground">{creditLimit.toLocaleString()} messages per chatbot</p>
               </div>
             </div>
             <div className="rounded-full bg-secondary px-3 py-1 text-xs font-medium uppercase tracking-wide">
@@ -184,7 +184,7 @@ const Dashboard = () => {
           {anyWarning && !anyExhausted && (
             <div className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
               <AlertTriangle className="h-4 w-4" />
-              <span>One or more chatbots have used 80%+ of their credits.</span>
+              <span>One or more chatbots have used 80%+ of their messages.</span>
             </div>
           )}
           {anyExhausted && (
@@ -192,14 +192,14 @@ const Dashboard = () => {
               <div className="flex items-center gap-3">
                 <Sparkles className="h-5 w-5" />
                 <div>
-                  <p className="font-semibold">A chatbot is out of credits</p>
+                  <p className="font-semibold">A chatbot is out of messages</p>
                   <p className="text-sm opacity-90">
-                    {isFree ? "Upgrade to Pro for 3,000 credits per chatbot." : "Add 10,000 extra credits for $5."}
+                    {isFree ? "Upgrade to Pro for 3,000 messages per chatbot." : "Add 10,000 extra messages for $5."}
                   </p>
                 </div>
               </div>
               <Button variant="secondary" size="sm" asChild>
-                <Link to="/dashboard/billing">{isFree ? "Upgrade to Pro" : "Buy credits"}</Link>
+                <Link to="/dashboard/billing">{isFree ? "Upgrade to Pro" : "Buy messages"}</Link>
               </Button>
             </div>
           )}

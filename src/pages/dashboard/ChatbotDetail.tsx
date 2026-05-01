@@ -483,7 +483,7 @@ const ChatbotDetail = () => {
 
           <TabsContent value="test" className="mt-6">
             <p className="mb-3 text-sm text-muted-foreground">
-              Try your chatbot in real time. Each message uses 1 credit.
+              Try your chatbot in real time. Each message counts toward your monthly quota.
             </p>
             <ChatTester
               chatbotId={bot.id}
