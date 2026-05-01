@@ -32,7 +32,7 @@ export const PLANS: PlanConfig[] = [
       "500 credits / month",
       "AI Agent website training",
       "Lead capture",
-      "CrawlBot AI branding (cannot remove)",
+      "SolarChatbot AI branding (cannot remove)",
     ],
   },
   {
@@ -50,7 +50,7 @@ export const PLANS: PlanConfig[] = [
       "3 chatbots",
       "3,000 credits per chatbot / month",
       "Everything in Free",
-      "Remove CrawlBot AI branding",
+      "Remove SolarChatbot AI branding",
       "Appearance customization",
       "Leads dashboard + XLS export",
       "Analytics",
