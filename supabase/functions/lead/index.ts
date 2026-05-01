@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { chatbot_id, name, email, phone, extras, unanswered_question, needs_followup } =
+    const { chatbot_id, name, email, phone, extras, unanswered_question, needs_followup, qualification_answers } =
       await req.json().catch(() => ({}));
 
     if (!chatbot_id || typeof chatbot_id !== "string") {
@@ -73,6 +73,28 @@ Deno.serve(async (req) => {
         count++;
       }
     }
+
+    // Sanitise qualification answers: object of question→answer (max 10).
+    let qualClean: Record<string, string> = {};
+    if (qualification_answers && typeof qualification_answers === "object" && !Array.isArray(qualification_answers)) {
+      let count = 0;
+      for (const [k, v] of Object.entries(qualification_answers as Record<string, unknown>)) {
+        if (count >= 10) break;
+        if (typeof k !== "string" || k.length === 0 || k.length > 200) continue;
+        if (typeof v !== "string") continue;
+        const cleaned = v.trim().slice(0, 500);
+        if (!cleaned) continue;
+        qualClean[k] = cleaned;
+        count++;
+      }
+    }
+
+    // Simple lead score: 20 points per qualification answer (max 100),
+    // +20 if a phone number was provided. Owners can sort/filter on this.
+    let score = 0;
+    score += Math.min(80, Object.keys(qualClean).length * 20);
+    if (phoneClean) score += 20;
+    if (score > 100) score = 100;
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -118,6 +140,10 @@ Deno.serve(async (req) => {
       if (unansweredClean) update.unanswered_question = unansweredClean;
       if (needs_followup || unansweredClean) update.needs_followup = true;
       if (Object.keys(extrasClean).length > 0) update.extras = extrasClean;
+      if (Object.keys(qualClean).length > 0) {
+        update.qualification_answers = qualClean;
+        update.score = score;
+      }
 
       const { error: updErr } = await admin
         .from("leads")
@@ -140,6 +166,8 @@ Deno.serve(async (req) => {
       unanswered_question: unansweredClean,
       needs_followup: !!needs_followup || !!unansweredClean,
       status: "new",
+      qualification_answers: qualClean,
+      score,
     });
 
     if (insErr) {
