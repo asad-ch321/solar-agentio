@@ -51,7 +51,7 @@ const Billing = () => {
     const planParam = searchParams.get("plan");
     if (!user || !planParam) return;
     if (planParam === "starter" || planParam === "growth" || planParam === "pro") {
-      handleSubscribe(planParam as PlanId);
+      handleSubscribe(planParam);
       // strip the param so a refresh doesn't reopen.
       const next = new URLSearchParams(searchParams);
       next.delete("plan");
@@ -110,7 +110,8 @@ const Billing = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSubscribe = async (plan: "pro" | "business") => {
+  type PaidPlanId = "starter" | "growth" | "pro";
+  const handleSubscribe = async (plan: PaidPlanId) => {
     if (!user) {
       toast.error("Please sign in first");
       return;
@@ -343,7 +344,7 @@ const Billing = () => {
                   <Button
                     className="mt-6 w-full"
                     variant={p.highlighted ? "default" : "outline"}
-                    onClick={() => handleSubscribe(p.id as "pro" | "business")}
+                    onClick={() => handleSubscribe(p.id as PaidPlanId)}
                     disabled={checkoutLoading}
                   >
                     {checkoutLoading
