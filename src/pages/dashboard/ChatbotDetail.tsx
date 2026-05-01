@@ -931,6 +931,58 @@ const ChatbotDetail = () => {
                 </ResponsiveContainer>
               </div>
             </div>
+
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="font-display text-sm font-semibold inline-flex items-center gap-2">
+                  <Star className="h-4 w-4 text-primary" /> Advanced analytics
+                </h3>
+                {!canViewAdvancedAnalytics(profile?.plan) && (
+                  <Badge variant="outline" className="gap-1">
+                    <Lock className="h-3 w-3" /> Pro plan
+                  </Badge>
+                )}
+              </div>
+              {!canViewAdvancedAnalytics(profile?.plan) ? (
+                <div className="rounded-lg border border-dashed border-border p-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    Unlock qualified-lead scoring, conversion rate, and the leads-vs-appointments timeline.
+                  </p>
+                  <Button asChild className="mt-4">
+                    <Link to="/dashboard/billing">Upgrade to Pro</Link>
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="mb-4 grid gap-3 md:grid-cols-3">
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Qualified leads (score ≥ 70)</p>
+                      <p className="font-display text-lg font-semibold">{advancedAnalytics.qualified}</p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Average lead score</p>
+                      <p className="font-display text-lg font-semibold">{advancedAnalytics.avgScore}</p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Lead → appointment</p>
+                      <p className="font-display text-lg font-semibold">{advancedAnalytics.conversionRate}%</p>
+                    </div>
+                  </div>
+                  <div className="h-[240px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={advancedAnalytics.series} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} interval={4} />
+                        <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} allowDecimals={false} />
+                        <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                        <Line type="monotone" dataKey="leads" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="appts" stroke="hsl(var(--accent-foreground))" strokeWidth={2} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              )}
+            </div>
           </TabsContent>
 
           <TabsContent value="embed" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-6">
