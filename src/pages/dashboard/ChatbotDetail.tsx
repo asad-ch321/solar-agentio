@@ -361,6 +361,7 @@ const ChatbotDetail = () => {
             <TabsTrigger value="test">Test chat</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="leads">Leads</TabsTrigger>
+            <TabsTrigger value="appointments">Appointments</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="embed">Embed code</TabsTrigger>
           </TabsList>
