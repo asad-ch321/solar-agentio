@@ -310,6 +310,39 @@ const ChatbotDetail = () => {
     return Array.from(map.entries()).map(([k, v]) => ({ date: k.slice(5), messages: v }));
   }, [messages]);
 
+  const advancedAnalytics = useMemo(() => {
+    const map = new Map<string, { date: string; leads: number; appts: number }>();
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const k = d.toISOString().slice(0, 10);
+      map.set(k, { date: k.slice(5), leads: 0, appts: 0 });
+    }
+    leads.forEach((l) => {
+      const k = l.created_at.slice(0, 10);
+      const row = map.get(k);
+      if (row) row.leads += 1;
+    });
+    appointments.forEach((a) => {
+      const k = a.created_at.slice(0, 10);
+      const row = map.get(k);
+      if (row) row.appts += 1;
+    });
+    const qualified = leads.filter((l) => l.score >= 70).length;
+    const avgScore = leads.length
+      ? Math.round(leads.reduce((s, l) => s + (l.score ?? 0), 0) / leads.length)
+      : 0;
+    const conversionRate = leads.length
+      ? Math.round((appointments.length / leads.length) * 100)
+      : 0;
+    return {
+      series: Array.from(map.values()),
+      qualified,
+      avgScore,
+      conversionRate,
+    };
+  }, [leads, appointments]);
+
   const updateAppearance = (patch: Partial<Appearance>) => {
     if (!bot) return;
     setBot({ ...bot, appearance: { ...bot.appearance, ...patch } });
