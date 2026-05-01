@@ -34,7 +34,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertTriangle, CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
+import { CalendarClock, ListChecks, Lock, Plus, Star, X } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
@@ -42,6 +44,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEditor";
 import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
 import { useCrawler } from "@/hooks/useCrawler";
+import { canBookAppointments, canQualifyLeads, canViewAdvancedAnalytics } from "@/lib/plans";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -64,6 +67,8 @@ type Bot = {
   last_crawled_at: string | null;
   crawl_status: string;
   allowed_domains: string[];
+  qualification_questions: string[];
+  booking_enabled: boolean;
 };
 
 type Lead = {
@@ -76,6 +81,19 @@ type Lead = {
   unanswered_question: string | null;
   needs_followup: boolean;
   status: string;
+  qualification_answers: Record<string, string> | null;
+  score: number;
+};
+
+type Appointment = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  requested_at: string;
+  notes: string | null;
+  status: string;
+  created_at: string;
 };
 
 type Message = { created_at: string };
@@ -86,11 +104,14 @@ const ChatbotDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile } = useProfile();
+  const qualificationAllowed = canQualifyLeads(profile?.plan);
+  const bookingAllowed = canBookAppointments(profile?.plan);
   const [bot, setBot] = useState<Bot | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [siteUrl, setSiteUrl] = useState("");
   const { progress: crawlProgress, crawl: runCrawl, reset: resetCrawl } = useCrawler();
   const crawling = crawlProgress.status === "running";
@@ -115,15 +136,19 @@ const ChatbotDetail = () => {
         appearance: normalizeAppearance(raw.appearance),
         lead_fields: normalizeLeadFields(raw.lead_fields),
         allowed_domains: Array.isArray(raw.allowed_domains) ? raw.allowed_domains : [],
+        qualification_questions: Array.isArray(raw.qualification_questions)
+          ? raw.qualification_questions.filter((q: unknown) => typeof q === "string")
+          : [],
+        booking_enabled: !!raw.booking_enabled,
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
       const since = new Date();
       since.setDate(since.getDate() - 30);
-      const [{ data: leadData }, { data: msgData }] = await Promise.all([
+      const [{ data: leadData }, { data: msgData }, { data: apptData }] = await Promise.all([
         supabase
           .from("leads")
-          .select("id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status")
+          .select("id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status,qualification_answers,score")
           .eq("chatbot_id", id)
           .order("created_at", { ascending: false }),
         supabase
@@ -131,9 +156,15 @@ const ChatbotDetail = () => {
           .select("created_at")
           .eq("chatbot_id", id)
           .gte("created_at", since.toISOString()),
+        supabase
+          .from("appointments")
+          .select("id,name,email,phone,requested_at,notes,status,created_at")
+          .eq("chatbot_id", id)
+          .order("requested_at", { ascending: false }),
       ]);
       setLeads((leadData as Lead[]) ?? []);
       setMessages((msgData as Message[]) ?? []);
+      setAppointments((apptData as Appointment[]) ?? []);
       setLoading(false);
     })();
   }, [id, navigate]);
@@ -165,6 +196,11 @@ const ChatbotDetail = () => {
         appearance: bot.appearance as any,
         lead_fields: bot.lead_fields as any,
         allowed_domains: cleanDomains,
+        qualification_questions: (bot.qualification_questions ?? [])
+          .map((q) => q.trim())
+          .filter((q) => q.length > 0)
+          .slice(0, 10) as any,
+        booking_enabled: bot.booking_enabled,
       })
       .eq("id", bot.id);
     setSaving(false);
@@ -274,6 +310,39 @@ const ChatbotDetail = () => {
     return Array.from(map.entries()).map(([k, v]) => ({ date: k.slice(5), messages: v }));
   }, [messages]);
 
+  const advancedAnalytics = useMemo(() => {
+    const map = new Map<string, { date: string; leads: number; appts: number }>();
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const k = d.toISOString().slice(0, 10);
+      map.set(k, { date: k.slice(5), leads: 0, appts: 0 });
+    }
+    leads.forEach((l) => {
+      const k = l.created_at.slice(0, 10);
+      const row = map.get(k);
+      if (row) row.leads += 1;
+    });
+    appointments.forEach((a) => {
+      const k = a.created_at.slice(0, 10);
+      const row = map.get(k);
+      if (row) row.appts += 1;
+    });
+    const qualified = leads.filter((l) => l.score >= 70).length;
+    const avgScore = leads.length
+      ? Math.round(leads.reduce((s, l) => s + (l.score ?? 0), 0) / leads.length)
+      : 0;
+    const conversionRate = leads.length
+      ? Math.round((appointments.length / leads.length) * 100)
+      : 0;
+    return {
+      series: Array.from(map.values()),
+      qualified,
+      avgScore,
+      conversionRate,
+    };
+  }, [leads, appointments]);
+
   const updateAppearance = (patch: Partial<Appearance>) => {
     if (!bot) return;
     setBot({ ...bot, appearance: { ...bot.appearance, ...patch } });
@@ -324,6 +393,7 @@ const ChatbotDetail = () => {
             <TabsTrigger value="test">Test chat</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="leads">Leads</TabsTrigger>
+            <TabsTrigger value="appointments">Appointments</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="embed">Embed code</TabsTrigger>
           </TabsList>
@@ -441,6 +511,105 @@ const ChatbotDetail = () => {
               />
             </div>
             <div className="space-y-3 border-t border-border pt-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label className="text-base inline-flex items-center gap-2">
+                    <ListChecks className="h-4 w-4" /> Lead qualification questions
+                  </Label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Custom questions the chatbot asks every visitor before answering. Use these to score lead quality
+                    (e.g. "What's your monthly electricity bill?", "Do you own your home?").
+                  </p>
+                </div>
+                {!qualificationAllowed && (
+                  <Badge variant="outline" className="gap-1">
+                    <Lock className="h-3 w-3" /> Growth+
+                  </Badge>
+                )}
+              </div>
+              <div className={qualificationAllowed ? "space-y-2" : "space-y-2 opacity-60 pointer-events-none"}>
+                {(bot.qualification_questions ?? []).map((q, i) => (
+                  <div key={i} className="flex gap-2">
+                    <Input
+                      value={q}
+                      placeholder="e.g. What's your monthly electricity bill?"
+                      onChange={(e) => {
+                        const next = [...bot.qualification_questions];
+                        next[i] = e.target.value;
+                        setBot({ ...bot, qualification_questions: next });
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() =>
+                        setBot({
+                          ...bot,
+                          qualification_questions: bot.qualification_questions.filter((_, j) => j !== i),
+                        })
+                      }
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                {(bot.qualification_questions?.length ?? 0) < 10 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setBot({
+                        ...bot,
+                        qualification_questions: [...(bot.qualification_questions ?? []), ""],
+                      })
+                    }
+                  >
+                    <Plus className="mr-2 h-4 w-4" /> Add question
+                  </Button>
+                )}
+              </div>
+              {!qualificationAllowed && (
+                <p className="text-xs text-muted-foreground">
+                  <Link to="/dashboard/billing" className="text-primary hover:underline">
+                    Upgrade to Growth
+                  </Link>{" "}
+                  to enable lead qualification scoring.
+                </p>
+              )}
+            </div>
+            <div className="space-y-3 border-t border-border pt-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label className="text-base inline-flex items-center gap-2">
+                    <CalendarClock className="h-4 w-4" /> Appointment booking
+                  </Label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Let visitors book a free consultation directly from the chat widget.
+                  </p>
+                </div>
+                {!bookingAllowed ? (
+                  <Badge variant="outline" className="gap-1">
+                    <Lock className="h-3 w-3" /> Pro
+                  </Badge>
+                ) : (
+                  <Switch
+                    checked={bot.booking_enabled}
+                    onCheckedChange={(v) => setBot({ ...bot, booking_enabled: v })}
+                  />
+                )}
+              </div>
+              {!bookingAllowed && (
+                <p className="text-xs text-muted-foreground">
+                  <Link to="/dashboard/billing" className="text-primary hover:underline">
+                    Upgrade to Pro
+                  </Link>{" "}
+                  to let visitors book appointments through your chatbot.
+                </p>
+              )}
+            </div>
+            <div className="space-y-3 border-t border-border pt-6">
               <div>
                 <Label className="text-base">Allowed domains</Label>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -539,6 +708,7 @@ const ChatbotDetail = () => {
                       {enabledFields.map((f) => (
                         <TableHead key={`${f.key}-${f.custom_id ?? ""}`}>{f.label}</TableHead>
                       ))}
+                      <TableHead>Score</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Date</TableHead>
                     </TableRow>
@@ -578,6 +748,18 @@ const ChatbotDetail = () => {
                           );
                         })}
                         <TableCell>
+                          {l.score > 0 ? (
+                            <Badge
+                              variant={l.score >= 70 ? "default" : l.score >= 40 ? "secondary" : "outline"}
+                              className="gap-1"
+                            >
+                              <Star className="h-3 w-3" /> {l.score}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           {l.needs_followup ? (
                             <Badge variant="destructive">Needs follow up</Badge>
                           ) : (
@@ -586,6 +768,108 @@ const ChatbotDetail = () => {
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {new Date(l.created_at).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="appointments" className="mt-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-lg font-semibold inline-flex items-center gap-2">
+                  <CalendarClock className="h-5 w-5" /> Appointments
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {appointments.length} total · booked through your chatbot
+                </p>
+              </div>
+              {!bookingAllowed && (
+                <Badge variant="outline" className="gap-1">
+                  <Lock className="h-3 w-3" /> Pro plan
+                </Badge>
+              )}
+            </div>
+            {!bookingAllowed ? (
+              <div className="rounded-xl border border-dashed border-border p-12 text-center">
+                <CalendarClock className="mx-auto h-10 w-10 text-muted-foreground" />
+                <h3 className="mt-4 font-display text-lg font-semibold">Appointment booking is a Pro feature</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Let visitors book free consultations directly from the chat widget.
+                </p>
+                <Button asChild className="mt-4">
+                  <Link to="/dashboard/billing">Upgrade to Pro</Link>
+                </Button>
+              </div>
+            ) : appointments.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-12 text-center">
+                <CalendarClock className="mx-auto h-10 w-10 text-muted-foreground" />
+                <h3 className="mt-4 font-display text-lg font-semibold">No appointments yet</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {bot.booking_enabled
+                    ? "When visitors book through your chatbot, they'll show up here."
+                    : "Enable appointment booking in Settings to start receiving bookings."}
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Requested for</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Booked</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {appointments.map((a) => (
+                      <TableRow key={a.id}>
+                        <TableCell className="font-medium">
+                          <div>{a.name}</div>
+                          {a.notes && (
+                            <div className="mt-1 text-xs text-muted-foreground">{a.notes}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <a href={`mailto:${a.email}`} className="text-primary hover:underline">
+                            {a.email}
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{a.phone ?? "—"}</TableCell>
+                        <TableCell>{new Date(a.requested_at).toLocaleString()}</TableCell>
+                        <TableCell>
+                          <Select
+                            value={a.status}
+                            onValueChange={async (next) => {
+                              const { error } = await supabase
+                                .from("appointments")
+                                .update({ status: next })
+                                .eq("id", a.id);
+                              if (error) return toast.error(error.message);
+                              setAppointments((prev) =>
+                                prev.map((x) => (x.id === a.id ? { ...x, status: next } : x)),
+                              );
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-[130px] text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending">Pending</SelectItem>
+                              <SelectItem value="confirmed">Confirmed</SelectItem>
+                              <SelectItem value="completed">Completed</SelectItem>
+                              <SelectItem value="canceled">Canceled</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {new Date(a.created_at).toLocaleDateString()}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -646,6 +930,58 @@ const ChatbotDetail = () => {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="font-display text-sm font-semibold inline-flex items-center gap-2">
+                  <Star className="h-4 w-4 text-primary" /> Advanced analytics
+                </h3>
+                {!canViewAdvancedAnalytics(profile?.plan) && (
+                  <Badge variant="outline" className="gap-1">
+                    <Lock className="h-3 w-3" /> Pro plan
+                  </Badge>
+                )}
+              </div>
+              {!canViewAdvancedAnalytics(profile?.plan) ? (
+                <div className="rounded-lg border border-dashed border-border p-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    Unlock qualified-lead scoring, conversion rate, and the leads-vs-appointments timeline.
+                  </p>
+                  <Button asChild className="mt-4">
+                    <Link to="/dashboard/billing">Upgrade to Pro</Link>
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="mb-4 grid gap-3 md:grid-cols-3">
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Qualified leads (score ≥ 70)</p>
+                      <p className="font-display text-lg font-semibold">{advancedAnalytics.qualified}</p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Average lead score</p>
+                      <p className="font-display text-lg font-semibold">{advancedAnalytics.avgScore}</p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Lead → appointment</p>
+                      <p className="font-display text-lg font-semibold">{advancedAnalytics.conversionRate}%</p>
+                    </div>
+                  </div>
+                  <div className="h-[240px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={advancedAnalytics.series} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} interval={4} />
+                        <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} allowDecimals={false} />
+                        <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                        <Line type="monotone" dataKey="leads" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="appts" stroke="hsl(var(--accent-foreground))" strokeWidth={2} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              )}
             </div>
           </TabsContent>
 

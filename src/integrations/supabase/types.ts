@@ -14,10 +14,58 @@ export type Database = {
   }
   public: {
     Tables: {
+      appointments: {
+        Row: {
+          chatbot_id: string
+          created_at: string
+          email: string
+          id: string
+          name: string
+          notes: string | null
+          phone: string | null
+          requested_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          chatbot_id: string
+          created_at?: string
+          email: string
+          id?: string
+          name: string
+          notes?: string | null
+          phone?: string | null
+          requested_at: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          chatbot_id?: string
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          requested_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointments_chatbot_id_fkey"
+            columns: ["chatbot_id"]
+            isOneToOne: false
+            referencedRelation: "chatbots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chatbots: {
         Row: {
           allowed_domains: string[]
           appearance: Json
+          booking_enabled: boolean
           crawl_status: string
           created_at: string
           credits_reset_at: string
@@ -28,6 +76,7 @@ export type Database = {
           last_crawled_at: string | null
           lead_fields: Json
           name: string
+          qualification_questions: Json
           source_url: string | null
           updated_at: string
           user_id: string
@@ -36,6 +85,7 @@ export type Database = {
         Insert: {
           allowed_domains?: string[]
           appearance?: Json
+          booking_enabled?: boolean
           crawl_status?: string
           created_at?: string
           credits_reset_at?: string
@@ -46,6 +96,7 @@ export type Database = {
           last_crawled_at?: string | null
           lead_fields?: Json
           name: string
+          qualification_questions?: Json
           source_url?: string | null
           updated_at?: string
           user_id: string
@@ -54,6 +105,7 @@ export type Database = {
         Update: {
           allowed_domains?: string[]
           appearance?: Json
+          booking_enabled?: boolean
           crawl_status?: string
           created_at?: string
           credits_reset_at?: string
@@ -64,6 +116,7 @@ export type Database = {
           last_crawled_at?: string | null
           lead_fields?: Json
           name?: string
+          qualification_questions?: Json
           source_url?: string | null
           updated_at?: string
           user_id?: string
@@ -81,6 +134,8 @@ export type Database = {
           name: string
           needs_followup: boolean
           phone: string | null
+          qualification_answers: Json
+          score: number
           status: string
           unanswered_question: string | null
         }
@@ -93,6 +148,8 @@ export type Database = {
           name: string
           needs_followup?: boolean
           phone?: string | null
+          qualification_answers?: Json
+          score?: number
           status?: string
           unanswered_question?: string | null
         }
@@ -105,6 +162,8 @@ export type Database = {
           name?: string
           needs_followup?: boolean
           phone?: string | null
+          qualification_answers?: Json
+          score?: number
           status?: string
           unanswered_question?: string | null
         }
