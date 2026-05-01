@@ -16,6 +16,9 @@ export const Pricing = () => {
       <PaymentTestModeBanner />
       <div className="container">
         <div className="mx-auto max-w-2xl text-center">
+          <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-primary">
+            The AI Solar Lead Generator That Converts Visitors Into Qualified Appointments
+          </p>
           <h2 className="font-display text-4xl font-bold tracking-tight md:text-5xl">
             Simple, honest pricing
           </h2>
@@ -58,7 +61,7 @@ export const Pricing = () => {
           </div>
         </div>
 
-        <div className="mx-auto mt-16 grid max-w-6xl gap-6 md:grid-cols-3">
+        <div className="mx-auto mt-16 grid max-w-7xl gap-6 md:grid-cols-2 lg:grid-cols-4">
           {PLANS.map((p) => {
             const showAnnual = isAnnual && p.monthlyPrice > 0;
             const price = showAnnual ? p.annualPrice : p.monthlyPrice;
@@ -128,7 +131,7 @@ export const Pricing = () => {
         </div>
 
         <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-border bg-card p-6 text-center">
-          <p className="text-sm font-semibold uppercase tracking-wide text-primary">Need more credits?</p>
+          <p className="text-sm font-semibold uppercase tracking-wide text-primary">Need more messages?</p>
           <p className="mt-2 font-display text-2xl font-bold">
             {CREDIT_ADDON.label} for ${CREDIT_ADDON.priceUsd}
           </p>
