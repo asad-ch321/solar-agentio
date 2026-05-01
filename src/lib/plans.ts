@@ -108,3 +108,29 @@ export const messagesPerChatbot = creditsPerChatbot;
 
 export const maxChatbots = (planId: string | null | undefined): number =>
   getPlan(planId).chatbots;
+
+// Feature gating — used across the dashboard to hide/disable premium features.
+const PLAN_RANK: Record<PlanId, number> = {
+  free: 0,
+  starter: 1,
+  growth: 2,
+  pro: 3,
+};
+
+const planRank = (planId: string | null | undefined): number =>
+  PLAN_RANK[(planId as PlanId) ?? "free"] ?? 0;
+
+export const canRemoveBranding = (planId: string | null | undefined): boolean =>
+  planRank(planId) >= PLAN_RANK.starter;
+
+export const canExportLeads = (planId: string | null | undefined): boolean =>
+  planRank(planId) >= PLAN_RANK.growth;
+
+export const canQualifyLeads = (planId: string | null | undefined): boolean =>
+  planRank(planId) >= PLAN_RANK.growth;
+
+export const canBookAppointments = (planId: string | null | undefined): boolean =>
+  planRank(planId) >= PLAN_RANK.pro;
+
+export const canViewAdvancedAnalytics = (planId: string | null | undefined): boolean =>
+  planRank(planId) >= PLAN_RANK.pro;
