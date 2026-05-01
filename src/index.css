@@ -13,24 +13,24 @@ All colors MUST be HSL.
        secondary = deep navy (text on light, dark surfaces)
        accent   = soft golden glow (gradients, halos)
        Surfaces are warm-tinted off-white for a sun-kissed feel. */
-    --background: 36 50% 99%;
-    --foreground: 222 47% 11%;
+    --background: 38 60% 98%;
+    --foreground: 24 35% 12%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card: 38 70% 99%;
+    --card-foreground: 24 35% 12%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover: 38 70% 99%;
+    --popover-foreground: 24 35% 12%;
 
     --primary: 22 92% 52%;
     --primary-foreground: 0 0% 100%;
     --primary-glow: 38 96% 58%;
 
-    --secondary: 222 47% 13%;
-    --secondary-foreground: 36 50% 98%;
+    --secondary: 22 60% 18%;
+    --secondary-foreground: 38 70% 98%;
 
-    --muted: 34 40% 96%;
-    --muted-foreground: 222 20% 38%;
+    --muted: 36 55% 94%;
+    --muted-foreground: 24 25% 38%;
 
     --accent: 40 96% 92%;
     --accent-foreground: 22 92% 30%;
@@ -38,8 +38,8 @@ All colors MUST be HSL.
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 34 30% 90%;
-    --input: 34 30% 90%;
+    --border: 32 50% 88%;
+    --input: 32 50% 88%;
     --ring: 22 92% 52%;
 
     --radius: 0.75rem;
