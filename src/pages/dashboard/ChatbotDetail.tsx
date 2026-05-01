@@ -746,6 +746,7 @@ const ChatbotDetail = () => {
           </TabsContent>
 
           <TabsContent value="analytics" className="mt-6 space-y-4">
+            {/* analytics tab below */}
             <div className="grid gap-4 md:grid-cols-3">
               <div className="rounded-xl border border-border bg-card p-5">
                 <div className="flex items-center gap-3">
