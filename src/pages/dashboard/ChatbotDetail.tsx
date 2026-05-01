@@ -676,6 +676,7 @@ const ChatbotDetail = () => {
                       {enabledFields.map((f) => (
                         <TableHead key={`${f.key}-${f.custom_id ?? ""}`}>{f.label}</TableHead>
                       ))}
+                      <TableHead>Score</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Date</TableHead>
                     </TableRow>
@@ -714,6 +715,18 @@ const ChatbotDetail = () => {
                             </TableCell>
                           );
                         })}
+                        <TableCell>
+                          {l.score > 0 ? (
+                            <Badge
+                              variant={l.score >= 70 ? "default" : l.score >= 40 ? "secondary" : "outline"}
+                              className="gap-1"
+                            >
+                              <Star className="h-3 w-3" /> {l.score}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
                         <TableCell>
                           {l.needs_followup ? (
                             <Badge variant="destructive">Needs follow up</Badge>
