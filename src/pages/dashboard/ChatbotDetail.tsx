@@ -34,7 +34,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertTriangle, CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
+import { CalendarClock, ListChecks, Lock, Plus, Star, X } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatTester } from "@/components/dashboard/ChatTester";
@@ -42,6 +45,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEditor";
 import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
 import { useCrawler } from "@/hooks/useCrawler";
+import { canBookAppointments, canQualifyLeads } from "@/lib/plans";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -64,6 +68,8 @@ type Bot = {
   last_crawled_at: string | null;
   crawl_status: string;
   allowed_domains: string[];
+  qualification_questions: string[];
+  booking_enabled: boolean;
 };
 
 type Lead = {
@@ -76,6 +82,19 @@ type Lead = {
   unanswered_question: string | null;
   needs_followup: boolean;
   status: string;
+  qualification_answers: Record<string, string> | null;
+  score: number;
+};
+
+type Appointment = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  requested_at: string;
+  notes: string | null;
+  status: string;
+  created_at: string;
 };
 
 type Message = { created_at: string };
@@ -86,11 +105,14 @@ const ChatbotDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile } = useProfile();
+  const qualificationAllowed = canQualifyLeads(profile?.plan);
+  const bookingAllowed = canBookAppointments(profile?.plan);
   const [bot, setBot] = useState<Bot | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [siteUrl, setSiteUrl] = useState("");
   const { progress: crawlProgress, crawl: runCrawl, reset: resetCrawl } = useCrawler();
   const crawling = crawlProgress.status === "running";
@@ -115,15 +137,19 @@ const ChatbotDetail = () => {
         appearance: normalizeAppearance(raw.appearance),
         lead_fields: normalizeLeadFields(raw.lead_fields),
         allowed_domains: Array.isArray(raw.allowed_domains) ? raw.allowed_domains : [],
+        qualification_questions: Array.isArray(raw.qualification_questions)
+          ? raw.qualification_questions.filter((q: unknown) => typeof q === "string")
+          : [],
+        booking_enabled: !!raw.booking_enabled,
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
       const since = new Date();
       since.setDate(since.getDate() - 30);
-      const [{ data: leadData }, { data: msgData }] = await Promise.all([
+      const [{ data: leadData }, { data: msgData }, { data: apptData }] = await Promise.all([
         supabase
           .from("leads")
-          .select("id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status")
+          .select("id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status,qualification_answers,score")
           .eq("chatbot_id", id)
           .order("created_at", { ascending: false }),
         supabase
@@ -131,9 +157,15 @@ const ChatbotDetail = () => {
           .select("created_at")
           .eq("chatbot_id", id)
           .gte("created_at", since.toISOString()),
+        supabase
+          .from("appointments")
+          .select("id,name,email,phone,requested_at,notes,status,created_at")
+          .eq("chatbot_id", id)
+          .order("requested_at", { ascending: false }),
       ]);
       setLeads((leadData as Lead[]) ?? []);
       setMessages((msgData as Message[]) ?? []);
+      setAppointments((apptData as Appointment[]) ?? []);
       setLoading(false);
     })();
   }, [id, navigate]);
@@ -165,6 +197,11 @@ const ChatbotDetail = () => {
         appearance: bot.appearance as any,
         lead_fields: bot.lead_fields as any,
         allowed_domains: cleanDomains,
+        qualification_questions: (bot.qualification_questions ?? [])
+          .map((q) => q.trim())
+          .filter((q) => q.length > 0)
+          .slice(0, 10) as any,
+        booking_enabled: bot.booking_enabled,
       })
       .eq("id", bot.id);
     setSaving(false);
