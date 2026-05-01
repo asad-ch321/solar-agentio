@@ -403,11 +403,23 @@
     if (stepIdx >= arr.length) {
       sendBtn.disabled = true;
       saveLead().finally(function () {
-        addMsg("Perfect! How can I help you today" + (collected.name ? ", " + firstName(collected.name) : "") + "? 😊", "bot");
-        stepIdx = -1;
-        setInputAttrs();
         sendBtn.disabled = false;
-        inputEl.focus();
+        if (QUALIFICATION_QUESTIONS.length > 0 && Object.keys(qualAnswers).length === 0) {
+          stepIdx = -1;
+          qualIdx = 0;
+          addMsg(QUALIFICATION_QUESTIONS[0], "bot");
+          inputEl.placeholder = "Type your answer…";
+          inputEl.type = "text";
+          inputEl.focus();
+        } else {
+          var name = collected.name ? ", " + firstName(collected.name) : "";
+          var msg = "Perfect! How can I help you today" + name + "? 😊";
+          if (BOOKING_ENABLED) msg += "\n\nWant to book a free consultation? Just type \"book appointment\" anytime.";
+          addMsg(msg, "bot");
+          stepIdx = -1;
+          setInputAttrs();
+          inputEl.focus();
+        }
       });
       return;
     }
@@ -491,6 +503,69 @@
     if (!q || sendBtn.disabled) return;
     addMsg(q, "user");
     inputEl.value = "";
+    if (qualIdx >= 0) {
+      qualAnswers[QUALIFICATION_QUESTIONS[qualIdx]] = q.slice(0, 500);
+      qualIdx++;
+      if (qualIdx >= QUALIFICATION_QUESTIONS.length) {
+        saveLeadWithQualification().finally(function () {
+          qualIdx = -1;
+          var name = collected.name ? ", " + firstName(collected.name) : "";
+          var msg = "Perfect! How can I help you today" + name + "? 😊";
+          if (BOOKING_ENABLED) msg += "\n\nWant to book a free consultation? Just type \"book appointment\" anytime.";
+          addMsg(msg, "bot");
+          setInputAttrs();
+        });
+      } else {
+        addMsg(QUALIFICATION_QUESTIONS[qualIdx], "bot");
+      }
+      return;
+    }
+    if (bookingMode === "datetime") {
+      var d = new Date(q);
+      if (isNaN(d.getTime()) || d < new Date()) {
+        addMsg("Hmm, I couldn't read that as a future date. Try \"May 10 2026 3pm\".", "bot");
+        return;
+      }
+      bookingDraft.requested_at = d.toISOString();
+      bookingMode = "notes";
+      addMsg("Great — I have you down for " + d.toLocaleString() + ".\n\nAny notes for the team? (or type \"skip\")", "bot");
+      return;
+    }
+    if (bookingMode === "notes") {
+      if (!/^skip$/i.test(q)) bookingDraft.notes = q.slice(0, 500);
+      sendBtn.disabled = true;
+      addMsg("Booking your appointment…", "bot");
+      bookAppointment({
+        name: collected.name || "Visitor",
+        email: collected.email,
+        phone: collected.phone || null,
+        requested_at: bookingDraft.requested_at,
+        notes: bookingDraft.notes || null,
+      }).then(function (res) {
+        sendBtn.disabled = false;
+        bookingMode = null;
+        bookingDraft = {};
+        if (res.status === 200) addMsg("✅ All set! Your appointment is booked. We'll be in touch shortly to confirm.", "bot");
+        else addMsg("Sorry — couldn't book that right now. Our team will reach out instead.", "bot");
+      }).catch(function () {
+        sendBtn.disabled = false;
+        bookingMode = null;
+        addMsg("Network error. Please try again later.", "bot");
+      });
+      return;
+    }
+    if (BOOKING_ENABLED && stepIdx === -1 && /\b(book|schedule|appointment|consultation|meeting)\b/i.test(q)) {
+      if (!collected.email) {
+        addMsg("Sure! I'll need your contact info first. Let's start with your name.", "bot");
+        stepIdx = 0;
+        setInputAttrs();
+        return;
+      }
+      bookingMode = "datetime";
+      bookingDraft = {};
+      addMsg("I'd love to set that up! 📅\n\nWhat date and time works for you? (e.g. \"May 10 2026 3pm\")", "bot");
+      return;
+    }
     if (stepIdx === -1) handleChat(q);
     else handleIntake(q);
   });
