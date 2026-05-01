@@ -67,6 +67,7 @@ export default {
       backgroundImage: {
         "gradient-hero": "var(--gradient-hero)",
         "gradient-subtle": "var(--gradient-subtle)",
+        "gradient-sun": "var(--gradient-sun)",
       },
       boxShadow: {
         elegant: "var(--shadow-elegant)",
