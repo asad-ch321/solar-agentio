@@ -44,7 +44,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEditor";
 import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
 import { useCrawler } from "@/hooks/useCrawler";
-import { canBookAppointments, canQualifyLeads } from "@/lib/plans";
+import { canBookAppointments, canQualifyLeads, canViewAdvancedAnalytics } from "@/lib/plans";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
