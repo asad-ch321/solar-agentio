@@ -50,8 +50,8 @@ const Billing = () => {
   useEffect(() => {
     const planParam = searchParams.get("plan");
     if (!user || !planParam) return;
-    if (planParam === "pro" || planParam === "business") {
-      handleSubscribe(planParam);
+    if (planParam === "starter" || planParam === "growth" || planParam === "pro") {
+      handleSubscribe(planParam as PlanId);
       // strip the param so a refresh doesn't reopen.
       const next = new URLSearchParams(searchParams);
       next.delete("plan");
@@ -62,7 +62,11 @@ const Billing = () => {
 
   // Effective plan: paid plan from subscription if active, else profile plan, else free.
   const currentPlan: PlanId = (isActive && subscription
-    ? (subscription.price_id.startsWith("business") ? "business" : "pro")
+    ? (subscription.price_id.startsWith("pro")
+        ? "pro"
+        : subscription.price_id.startsWith("growth")
+        ? "growth"
+        : "starter")
     : (profile?.plan as PlanId)) ?? "free";
 
   useEffect(() => {
