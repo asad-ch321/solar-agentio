@@ -478,6 +478,105 @@ const ChatbotDetail = () => {
               />
             </div>
             <div className="space-y-3 border-t border-border pt-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label className="text-base inline-flex items-center gap-2">
+                    <ListChecks className="h-4 w-4" /> Lead qualification questions
+                  </Label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Custom questions the chatbot asks every visitor before answering. Use these to score lead quality
+                    (e.g. "What's your monthly electricity bill?", "Do you own your home?").
+                  </p>
+                </div>
+                {!qualificationAllowed && (
+                  <Badge variant="outline" className="gap-1">
+                    <Lock className="h-3 w-3" /> Growth+
+                  </Badge>
+                )}
+              </div>
+              <div className={qualificationAllowed ? "space-y-2" : "space-y-2 opacity-60 pointer-events-none"}>
+                {(bot.qualification_questions ?? []).map((q, i) => (
+                  <div key={i} className="flex gap-2">
+                    <Input
+                      value={q}
+                      placeholder="e.g. What's your monthly electricity bill?"
+                      onChange={(e) => {
+                        const next = [...bot.qualification_questions];
+                        next[i] = e.target.value;
+                        setBot({ ...bot, qualification_questions: next });
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() =>
+                        setBot({
+                          ...bot,
+                          qualification_questions: bot.qualification_questions.filter((_, j) => j !== i),
+                        })
+                      }
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                {(bot.qualification_questions?.length ?? 0) < 10 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setBot({
+                        ...bot,
+                        qualification_questions: [...(bot.qualification_questions ?? []), ""],
+                      })
+                    }
+                  >
+                    <Plus className="mr-2 h-4 w-4" /> Add question
+                  </Button>
+                )}
+              </div>
+              {!qualificationAllowed && (
+                <p className="text-xs text-muted-foreground">
+                  <Link to="/dashboard/billing" className="text-primary hover:underline">
+                    Upgrade to Growth
+                  </Link>{" "}
+                  to enable lead qualification scoring.
+                </p>
+              )}
+            </div>
+            <div className="space-y-3 border-t border-border pt-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label className="text-base inline-flex items-center gap-2">
+                    <CalendarClock className="h-4 w-4" /> Appointment booking
+                  </Label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Let visitors book a free consultation directly from the chat widget.
+                  </p>
+                </div>
+                {!bookingAllowed ? (
+                  <Badge variant="outline" className="gap-1">
+                    <Lock className="h-3 w-3" /> Pro
+                  </Badge>
+                ) : (
+                  <Switch
+                    checked={bot.booking_enabled}
+                    onCheckedChange={(v) => setBot({ ...bot, booking_enabled: v })}
+                  />
+                )}
+              </div>
+              {!bookingAllowed && (
+                <p className="text-xs text-muted-foreground">
+                  <Link to="/dashboard/billing" className="text-primary hover:underline">
+                    Upgrade to Pro
+                  </Link>{" "}
+                  to let visitors book appointments through your chatbot.
+                </p>
+              )}
+            </div>
+            <div className="space-y-3 border-t border-border pt-6">
               <div>
                 <Label className="text-base">Allowed domains</Label>
                 <p className="mt-1 text-xs text-muted-foreground">
