@@ -29,7 +29,7 @@ const features = [
     icon: BarChart3,
     emoji: "📈",
     title: "Analytics",
-    desc: "Track messages, visitors, credits per chatbot.",
+    desc: "Track messages, visitors, messages per chatbot.",
   },
   {
     icon: Palette,
