@@ -223,7 +223,7 @@ const Billing = () => {
           </div>
           <div className="mt-6 space-y-3">
             <p className="text-sm font-medium text-muted-foreground">
-              Credits per chatbot this month — {creditLimit.toLocaleString()} included
+              Messages per chatbot this month — {creditLimit.toLocaleString()} included
             </p>
             {bots.length === 0 ? (
               <p className="text-sm text-muted-foreground">No chatbots yet.</p>
@@ -379,7 +379,7 @@ const Billing = () => {
               {checkoutLoading
                 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 : <Plus className="mr-2 h-4 w-4" />}
-              Buy credits
+              Buy messages
             </Button>
           </div>
         </div>
