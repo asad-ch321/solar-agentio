@@ -745,6 +745,108 @@ const ChatbotDetail = () => {
             )}
           </TabsContent>
 
+          <TabsContent value="appointments" className="mt-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-lg font-semibold inline-flex items-center gap-2">
+                  <CalendarClock className="h-5 w-5" /> Appointments
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {appointments.length} total · booked through your chatbot
+                </p>
+              </div>
+              {!bookingAllowed && (
+                <Badge variant="outline" className="gap-1">
+                  <Lock className="h-3 w-3" /> Pro plan
+                </Badge>
+              )}
+            </div>
+            {!bookingAllowed ? (
+              <div className="rounded-xl border border-dashed border-border p-12 text-center">
+                <CalendarClock className="mx-auto h-10 w-10 text-muted-foreground" />
+                <h3 className="mt-4 font-display text-lg font-semibold">Appointment booking is a Pro feature</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Let visitors book free consultations directly from the chat widget.
+                </p>
+                <Button asChild className="mt-4">
+                  <Link to="/dashboard/billing">Upgrade to Pro</Link>
+                </Button>
+              </div>
+            ) : appointments.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-12 text-center">
+                <CalendarClock className="mx-auto h-10 w-10 text-muted-foreground" />
+                <h3 className="mt-4 font-display text-lg font-semibold">No appointments yet</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {bot.booking_enabled
+                    ? "When visitors book through your chatbot, they'll show up here."
+                    : "Enable appointment booking in Settings to start receiving bookings."}
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Requested for</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Booked</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {appointments.map((a) => (
+                      <TableRow key={a.id}>
+                        <TableCell className="font-medium">
+                          <div>{a.name}</div>
+                          {a.notes && (
+                            <div className="mt-1 text-xs text-muted-foreground">{a.notes}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <a href={`mailto:${a.email}`} className="text-primary hover:underline">
+                            {a.email}
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{a.phone ?? "—"}</TableCell>
+                        <TableCell>{new Date(a.requested_at).toLocaleString()}</TableCell>
+                        <TableCell>
+                          <Select
+                            value={a.status}
+                            onValueChange={async (next) => {
+                              const { error } = await supabase
+                                .from("appointments")
+                                .update({ status: next })
+                                .eq("id", a.id);
+                              if (error) return toast.error(error.message);
+                              setAppointments((prev) =>
+                                prev.map((x) => (x.id === a.id ? { ...x, status: next } : x)),
+                              );
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-[130px] text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending">Pending</SelectItem>
+                              <SelectItem value="confirmed">Confirmed</SelectItem>
+                              <SelectItem value="completed">Completed</SelectItem>
+                              <SelectItem value="canceled">Canceled</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {new Date(a.created_at).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </TabsContent>
+
           <TabsContent value="analytics" className="mt-6 space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
               <div className="rounded-xl border border-border bg-card p-5">
