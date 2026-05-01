@@ -293,6 +293,36 @@
       .catch(function () {});
   }
 
+  function saveLeadWithQualification() {
+    if (!collected.email) return Promise.resolve();
+    var extras = {};
+    Object.keys(collected).forEach(function (k) {
+      if (k !== "name" && k !== "email" && k !== "phone") extras[k] = collected[k];
+    });
+    return fetch(SUPABASE_URL + "/functions/v1/lead", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
+      body: JSON.stringify({
+        chatbot_id: BOT_ID,
+        name: collected.name || "Visitor",
+        email: collected.email,
+        phone: collected.phone || null,
+        extras: extras,
+        qualification_answers: qualAnswers,
+      }),
+    }).catch(function () {});
+  }
+
+  function bookAppointment(payload) {
+    return fetch(SUPABASE_URL + "/functions/v1/appointment", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, AUTH_HEADERS),
+      body: JSON.stringify(Object.assign({ chatbot_id: BOT_ID }, payload)),
+    }).then(function (r) {
+      return r.json().then(function (body) { return { status: r.status, body: body }; });
+    });
+  }
+
   function greetingText() {
     var head = "Hi there! 👋 Welcome" + (BUSINESS_NAME ? " to " + BUSINESS_NAME : "") + "!";
     var arr = enabledFields();
@@ -314,6 +344,12 @@
           }
           if (cfg.lead_fields && cfg.lead_fields.length) LEAD_FIELDS = cfg.lead_fields;
           if (cfg.plan) PLAN = cfg.plan;
+        if (Array.isArray(cfg.qualification_questions)) {
+          QUALIFICATION_QUESTIONS = cfg.qualification_questions.filter(function (q) {
+            return typeof q === "string" && q.trim().length > 0;
+          });
+        }
+        BOOKING_ENABLED = !!cfg.booking_enabled;
           BOT_NAME = cfg.name || "";
           BUSINESS_NAME = cfg.business_name || cfg.name || "";
           var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name || "Chat";
