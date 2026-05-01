@@ -40,6 +40,12 @@
   var BOT_NAME = "";
   var BUSINESS_NAME = "";
   var PLAN = "free";
+  var QUALIFICATION_QUESTIONS = [];
+  var BOOKING_ENABLED = false;
+  var qualIdx = -1;
+  var qualAnswers = {};
+  var bookingMode = null;
+  var bookingDraft = {};
   var LEAD_FIELDS = [
     { key: "name", label: "Full Name", enabled: true, required: true },
     { key: "email", label: "Email Address", enabled: true, required: true },
