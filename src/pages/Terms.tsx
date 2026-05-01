@@ -25,14 +25,14 @@ const Terms = () => (
 
       <Section title="1. Acceptance of Terms">
         <p>
-          By using CrawlBot AI, you agree to these Terms of Service. If you do not agree,
+          By using SolarChatbot AI, you agree to these Terms of Service. If you do not agree,
           please do not use our service.
         </p>
       </Section>
 
       <Section title="2. Service Description">
         <p>
-          CrawlBot AI is a SaaS platform that allows businesses to create AI-powered
+          SolarChatbot AI is a SaaS platform that allows businesses to create AI-powered
           chatbots trained on their website content to capture leads and answer customer
           questions.
         </p>
@@ -51,7 +51,7 @@ const Terms = () => (
       </Section>
 
       <Section title="4. Acceptable Use">
-        <p>You may NOT use CrawlBot AI to:</p>
+        <p>You may NOT use SolarChatbot AI to:</p>
         <Bullets
           items={[
             "Create chatbots for illegal activities.",
@@ -82,7 +82,7 @@ const Terms = () => (
             "You are responsible for informing visitors that their data is collected.",
             "You are responsible for GDPR, CCPA, and other privacy law compliance.",
             "You must have a privacy policy on your website.",
-            "CrawlBot AI is not liable for your data collection practices.",
+            "SolarChatbot AI is not liable for your data collection practices.",
           ]}
         />
       </Section>
@@ -136,7 +136,7 @@ const Terms = () => (
       <Section title="10. Intellectual Property">
         <Bullets
           items={[
-            "The CrawlBot AI name, logo, and code are our property.",
+            "The SolarChatbot AI name, logo, and code are our property.",
             "Your website content and leads remain your property.",
             "You grant us a license to crawl your website for chatbot training.",
           ]}
@@ -156,7 +156,7 @@ const Terms = () => (
       <Section title="12. Limitation of Liability">
         <Bullets
           items={[
-            "CrawlBot AI is not liable for the accuracy of chatbot responses.",
+            "SolarChatbot AI is not liable for the accuracy of chatbot responses.",
             "We are not liable for leads lost due to technical issues.",
             "Our maximum liability is limited to your last month's payment.",
             "We are not liable for any indirect or consequential damages.",
@@ -188,14 +188,14 @@ const Terms = () => (
           items={[
             <>
               Email:{" "}
-              <a className="text-primary underline" href="mailto:support@crawlbotai.com">
-                support@crawlbotai.com
+              <a className="text-primary underline" href="mailto:support@solarchatbotai.com">
+                support@solarchatbotai.com
               </a>
             </>,
             <>
               Website:{" "}
-              <a className="text-primary underline" href="https://crawlbotai.com" target="_blank" rel="noreferrer">
-                crawlbotai.com
+              <a className="text-primary underline" href="https://solarchatbotai.com" target="_blank" rel="noreferrer">
+                solarchatbotai.com
               </a>
             </>,
           ]}

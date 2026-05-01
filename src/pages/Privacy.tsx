@@ -25,17 +25,17 @@ const Privacy = () => (
 
       <Section title="1. Introduction">
         <p>
-          CrawlBot AI ("we", "us") is the data controller responsible for personal
-          data processed in connection with your CrawlBot AI account and use of our
-          service. CrawlBot AI is a platform that turns your website into a 24/7 lead
+          SolarChatbot AI ("we", "us") is the data controller responsible for personal
+          data processed in connection with your SolarChatbot AI account and use of our
+          service. SolarChatbot AI is a platform that turns your website into a 24/7 lead
           generation assistant — we crawl your site, train an AI chatbot on the
           content, and capture visitor leads on your behalf.
         </p>
         <p>
           This Privacy Policy explains what data we collect, how we use it, and the
           rights you have. Questions? Email{" "}
-          <a className="text-primary underline" href="mailto:support@crawlbotai.com">
-            support@crawlbotai.com
+          <a className="text-primary underline" href="mailto:support@solarchatbotai.com">
+            support@solarchatbotai.com
           </a>
           .
         </p>
@@ -91,7 +91,7 @@ const Privacy = () => (
       </Section>
 
       <Section title="6. Data Sharing">
-        <p>We never sell your data. We use the following third-party services to operate CrawlBot AI:</p>
+        <p>We never sell your data. We use the following third-party services to operate SolarChatbot AI:</p>
         <Bullets
           items={[
             <><strong className="text-foreground">Supabase</strong> — database and infrastructure hosting.</>,
@@ -121,8 +121,8 @@ const Privacy = () => (
             "Delete chatbots and leads anytime.",
             <>
               Delete your account by contacting{" "}
-              <a className="text-primary underline" href="mailto:support@crawlbotai.com">
-                support@crawlbotai.com
+              <a className="text-primary underline" href="mailto:support@solarchatbotai.com">
+                support@solarchatbotai.com
               </a>
               .
             </>,
@@ -143,7 +143,7 @@ const Privacy = () => (
       <Section title="10. Children's Privacy">
         <Bullets
           items={[
-            "CrawlBot AI is not intended for users under 18.",
+            "SolarChatbot AI is not intended for users under 18.",
             "We do not knowingly collect data from children.",
           ]}
         />
@@ -161,14 +161,14 @@ const Privacy = () => (
           items={[
             <>
               Email:{" "}
-              <a className="text-primary underline" href="mailto:support@crawlbotai.com">
-                support@crawlbotai.com
+              <a className="text-primary underline" href="mailto:support@solarchatbotai.com">
+                support@solarchatbotai.com
               </a>
             </>,
             <>
               Website:{" "}
-              <a className="text-primary underline" href="https://crawlbotai.com" target="_blank" rel="noreferrer">
-                crawlbotai.com
+              <a className="text-primary underline" href="https://solarchatbotai.com" target="_blank" rel="noreferrer">
+                solarchatbotai.com
               </a>
             </>,
           ]}

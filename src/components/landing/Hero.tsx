@@ -20,7 +20,7 @@ export const Hero = () => {
             <span className="bg-gradient-hero bg-clip-text text-transparent">24/7 Lead Generation Machine</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground md:text-xl">
-            CrawlBot AI Agent crawls your entire website automatically, captures leads conversationally, and answers customer questions — all on autopilot.
+            SolarChatbot AI Agent crawls your entire website automatically, captures leads conversationally, and answers customer questions — all on autopilot.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Button size="lg" asChild className="shadow-elegant">

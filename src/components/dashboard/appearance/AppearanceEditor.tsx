@@ -202,7 +202,7 @@ export const AppearanceEditor = ({
               <p className="font-semibold">Unlock full branding control</p>
               <p className="text-xs text-muted-foreground">
                 Free plan: basic color picker only. Upgrade to customize logos, fonts,
-                colors, bubble shape, and remove the CrawlBot AI badge.
+                colors, bubble shape, and remove the SolarChatbot AI badge.
               </p>
             </div>
             <Button asChild size="sm">
@@ -394,9 +394,9 @@ export const AppearanceEditor = ({
           {isPro ? (
             <div className="flex items-center justify-between gap-3">
               <div>
-                <Label className="text-sm">Show "Powered by CrawlBot AI" badge</Label>
+                <Label className="text-sm">Show "Powered by SolarChatbot AI" badge</Label>
                 <p className="text-[11px] text-muted-foreground">
-                  Toggle off to remove the CrawlBot AI footer from your chat widget.
+                  Toggle off to remove the SolarChatbot AI footer from your chat widget.
                 </p>
               </div>
               <Switch
@@ -406,7 +406,7 @@ export const AppearanceEditor = ({
             </div>
           ) : (
             <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">Powered by CrawlBot AI</span>{" "}
+              <span className="font-semibold text-foreground">Powered by SolarChatbot AI</span>{" "}
               is shown at the bottom of every chat on the Free plan and cannot be removed.{" "}
               <Link to="/dashboard/billing" className="font-semibold text-primary hover:underline">
                 Upgrade to Pro

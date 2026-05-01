@@ -1,6 +1,6 @@
-# Self-hosting CrawlBot AI
+# Self-hosting SolarChatbot AI
 
-This guide walks you through running CrawlBot AI on your own infrastructure
+This guide walks you through running SolarChatbot AI on your own infrastructure
 after exporting the project from Lovable to GitHub.
 
 ## 1. Prerequisites
