@@ -128,7 +128,7 @@ const NewChatbot = () => {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground whitespace-pre-line">
-              Crawl up to 100 pages
+              {"Crawl up to 100 pages\n"}
             </p>
             {crawling && (
               <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
