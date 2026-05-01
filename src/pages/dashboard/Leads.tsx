@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Loader2, Users, Trash2 } from "lucide-react";
+import { Download, FileText, Loader2, Lock, Users, Trash2 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,9 @@ import {
 } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useProfile } from "@/hooks/useProfile";
+import { canExportLeads } from "@/lib/plans";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 type Bot = { id: string; name: string };
@@ -35,10 +38,14 @@ type Lead = {
   unanswered_question: string | null;
   needs_followup: boolean;
   status: string;
+  qualification_answers: Record<string, string> | null;
+  score: number;
 };
 
 const Leads = () => {
   const { user } = useAuth();
+  const { profile } = useProfile();
+  const exportAllowed = canExportLeads(profile?.plan);
   const [bots, setBots] = useState<Bot[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [filter, setFilter] = useState<string>("all");
@@ -51,7 +58,7 @@ const Leads = () => {
         supabase.from("chatbots").select("id,name").order("created_at", { ascending: false }),
         supabase
           .from("leads")
-          .select("id,chatbot_id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status")
+          .select("id,chatbot_id,name,email,phone,extras,created_at,unanswered_question,needs_followup,status,qualification_answers,score")
           .order("created_at", { ascending: false }),
       ]);
       setBots((botData as Bot[]) ?? []);
@@ -72,6 +79,10 @@ const Leads = () => {
   );
 
   const exportXlsx = () => {
+    if (!exportAllowed) {
+      toast.error("CRM export is available on Growth and above. Upgrade to unlock.");
+      return;
+    }
     if (filtered.length === 0) {
       toast.error("No leads to export");
       return;
@@ -96,6 +107,7 @@ const Leads = () => {
         row[prettyExtra(k)] = (l.extras && l.extras[k]) ?? "";
       });
       row["Chatbot"] = botName.get(l.chatbot_id) ?? "—";
+      row["Score"] = String(l.score ?? 0);
       row["Needs Follow Up"] = l.needs_followup ? "Yes" : "No";
       row["Question"] = l.unanswered_question ?? "";
       row["Status"] = l.status;
@@ -109,6 +121,7 @@ const Leads = () => {
       "Phone",
       ...extras.map(prettyExtra),
       "Chatbot",
+      "Score",
       "Needs Follow Up",
       "Question",
       "Status",
@@ -129,6 +142,47 @@ const Leads = () => {
     XLSX.utils.book_append_sheet(wb, ws, "Leads");
     XLSX.writeFile(wb, `leads-${new Date().toISOString().slice(0, 10)}.xlsx`);
     toast.success("Leads exported");
+  };
+
+  const exportCsv = () => {
+    if (!exportAllowed) {
+      toast.error("CRM export is available on Growth and above. Upgrade to unlock.");
+      return;
+    }
+    if (filtered.length === 0) {
+      toast.error("No leads to export");
+      return;
+    }
+    const rows = filtered.map((l) => ({
+      name: l.name,
+      email: l.email,
+      phone: l.phone ?? "",
+      score: l.score ?? 0,
+      chatbot: botName.get(l.chatbot_id) ?? "",
+      status: l.status,
+      needs_followup: l.needs_followup ? "yes" : "no",
+      qualification: l.qualification_answers
+        ? Object.entries(l.qualification_answers).map(([k, v]) => `${k}: ${v}`).join(" | ")
+        : "",
+      created_at: new Date(l.created_at).toISOString(),
+    }));
+    const headers = Object.keys(rows[0]);
+    const escape = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv =
+      headers.join(",") +
+      "\n" +
+      rows.map((r) => headers.map((h) => escape((r as Record<string, unknown>)[h])).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Leads exported as CSV");
   };
 
   const remove = async (id: string) => {
@@ -166,9 +220,22 @@ const Leads = () => {
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={exportXlsx} variant="outline">
-              <Download className="mr-2 h-4 w-4" /> Export Excel
-            </Button>
+            {exportAllowed ? (
+              <>
+                <Button onClick={exportCsv} variant="outline">
+                  <FileText className="mr-2 h-4 w-4" /> Export CSV
+                </Button>
+                <Button onClick={exportXlsx} variant="outline">
+                  <Download className="mr-2 h-4 w-4" /> Export Excel
+                </Button>
+              </>
+            ) : (
+              <Button asChild variant="outline">
+                <Link to="/dashboard/billing">
+                  <Lock className="mr-2 h-4 w-4" /> Unlock CRM export (Growth)
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 
