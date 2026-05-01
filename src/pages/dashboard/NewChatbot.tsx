@@ -127,8 +127,8 @@ const NewChatbot = () => {
                 )}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              We'll crawl up to 100 pages on your site (sitemap-aware). JavaScript-only sites or pages behind login may not work.
+            <p className="text-xs text-muted-foreground whitespace-pre-line">
+              Crawl up to 100 pages
             </p>
             {crawling && (
               <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
