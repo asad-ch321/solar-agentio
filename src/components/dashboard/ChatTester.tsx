@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Send, Bot, User } from "lucide-react";
+import { Loader2, Send, Bot, User, ThumbsUp, ThumbsDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Appearance,
@@ -13,7 +13,12 @@ import {
   LeadField,
 } from "@/lib/chatbot-config";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = {
+  role: "user" | "assistant";
+  content: string;
+  message_id?: string | null;
+  feedback?: "up" | "down" | null;
+};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
@@ -81,6 +86,25 @@ export const ChatTester = ({
 
   const pushAssistant = (content: string) =>
     setMessages((m) => [...m, { role: "assistant", content }]);
+
+  const pushAssistantWithId = (content: string, message_id: string | null) =>
+    setMessages((m) => [...m, { role: "assistant", content, message_id, feedback: null }]);
+
+  const sendFeedback = async (idx: number, value: "up" | "down") => {
+    const msg = messages[idx];
+    if (!msg?.message_id) return;
+    const next = msg.feedback === value ? null : value;
+    setMessages((curr) => curr.map((m, i) => (i === idx ? { ...m, feedback: next } : m)));
+    try {
+      await fetch(`${SUPABASE_URL}/functions/v1/message-feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message_id: msg.message_id, feedback: next }),
+      });
+    } catch {
+      /* fail silently for tester */
+    }
+  };
 
   const saveLead = async (
     data: Record<string, string>,
@@ -186,7 +210,7 @@ export const ChatTester = ({
         text = body.answer;
         needsFollowup = !!body.needs_followup;
       }
-      pushAssistant(text);
+      pushAssistantWithId(text, body.message_id ?? null);
 
       if (needsFollowup) {
         void saveLead(collected, { unanswered: q, needsFollowup: true });
