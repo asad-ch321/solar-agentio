@@ -76,9 +76,11 @@ export type Database = {
           last_crawled_at: string | null
           lead_fields: Json
           name: string
+          persona: string
           qa_pairs: Json
           qualification_questions: Json
           source_url: string | null
+          system_prompt: string
           updated_at: string
           user_id: string
           welcome_message: string
@@ -97,9 +99,11 @@ export type Database = {
           last_crawled_at?: string | null
           lead_fields?: Json
           name: string
+          persona?: string
           qa_pairs?: Json
           qualification_questions?: Json
           source_url?: string | null
+          system_prompt?: string
           updated_at?: string
           user_id: string
           welcome_message?: string
@@ -118,9 +122,11 @@ export type Database = {
           last_crawled_at?: string | null
           lead_fields?: Json
           name?: string
+          persona?: string
           qa_pairs?: Json
           qualification_questions?: Json
           source_url?: string | null
+          system_prompt?: string
           updated_at?: string
           user_id?: string
           welcome_message?: string
@@ -238,22 +244,37 @@ export type Database = {
           answer: string
           chatbot_id: string
           created_at: string
+          feedback: string | null
           id: string
+          owner_note: string | null
           question: string
+          visitor_email: string | null
+          visitor_id: string | null
+          visitor_name: string | null
         }
         Insert: {
           answer: string
           chatbot_id: string
           created_at?: string
+          feedback?: string | null
           id?: string
+          owner_note?: string | null
           question: string
+          visitor_email?: string | null
+          visitor_id?: string | null
+          visitor_name?: string | null
         }
         Update: {
           answer?: string
           chatbot_id?: string
           created_at?: string
+          feedback?: string | null
           id?: string
+          owner_note?: string | null
           question?: string
+          visitor_email?: string | null
+          visitor_id?: string | null
+          visitor_name?: string | null
         }
         Relationships: [
           {
