@@ -218,7 +218,23 @@ Deno.serve(async (req) => {
     // visitor's name, answers from the knowledge base, and asks for an
     // email when it cannot answer — all via natural conversation.
     const NO_ANSWER = "__NO_ANSWER__";
-    const knowledge = (bot.faq_data || "").trim();
+
+    // Pull file-upload knowledge sources (PDF/DOCX/TXT) added by the owner.
+    const { data: sources } = await admin
+      .from("knowledge_sources")
+      .select("file_name, extracted_text")
+      .eq("chatbot_id", bot.id)
+      .eq("status", "ready");
+
+    const fileKnowledge = (sources || [])
+      .map((s: { file_name: string; extracted_text: string }) =>
+        `--- FILE: ${s.file_name} ---\n${(s.extracted_text || "").trim()}`
+      )
+      .filter((s: string) => s.length > 0)
+      .join("\n\n");
+
+    const websiteKnowledge = (bot.faq_data || "").trim();
+    const knowledge = [websiteKnowledge, fileKnowledge].filter(Boolean).join("\n\n");
 
     const knownLines: string[] = [];
     if (visitorName) knownLines.push(`- Visitor's name: ${visitorName}`);
