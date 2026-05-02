@@ -223,10 +223,10 @@ const Billing = () => {
           </div>
           <div className="mt-6 space-y-3">
             <p className="text-sm font-medium text-muted-foreground">
-              Messages per chatbot this month — {creditLimit.toLocaleString()} included
+              Messages per Agent this month — {creditLimit.toLocaleString()} included
             </p>
             {bots.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No chatbots yet.</p>
+              <p className="text-sm text-muted-foreground">No Agents yet.</p>
             ) : (
               <div className="space-y-2">
                 {bots.map((b) => {
@@ -371,7 +371,7 @@ const Billing = () => {
               <div>
                 <p className="font-display text-lg font-semibold">{CREDIT_ADDON.label}</p>
                 <p className="text-sm text-muted-foreground">
-                  One-time top-up — ${CREDIT_ADDON.priceUsd}. Distributed across your chatbots.
+                  One-time top-up — ${CREDIT_ADDON.priceUsd}. Distributed across your Agents.
                 </p>
               </div>
             </div>
