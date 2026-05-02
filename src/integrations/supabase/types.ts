@@ -124,6 +124,59 @@ export type Database = {
         }
         Relationships: []
       }
+      knowledge_sources: {
+        Row: {
+          chatbot_id: string
+          created_at: string
+          error_message: string | null
+          extracted_text: string
+          file_name: string
+          file_size: number
+          id: string
+          mime_type: string
+          status: string
+          storage_path: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          chatbot_id: string
+          created_at?: string
+          error_message?: string | null
+          extracted_text?: string
+          file_name: string
+          file_size?: number
+          id?: string
+          mime_type?: string
+          status?: string
+          storage_path: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          chatbot_id?: string
+          created_at?: string
+          error_message?: string | null
+          extracted_text?: string
+          file_name?: string
+          file_size?: number
+          id?: string
+          mime_type?: string
+          status?: string
+          storage_path?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_sources_chatbot_id_fkey"
+            columns: ["chatbot_id"]
+            isOneToOne: false
+            referencedRelation: "chatbots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           chatbot_id: string
