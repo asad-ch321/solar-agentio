@@ -45,6 +45,7 @@ import { AppearanceEditor } from "@/components/dashboard/appearance/AppearanceEd
 import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
 import { useCrawler } from "@/hooks/useCrawler";
 import { canBookAppointments, canQualifyLeads, canViewAdvancedAnalytics } from "@/lib/plans";
+import { KnowledgeSources } from "@/components/dashboard/KnowledgeSources";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -392,6 +393,7 @@ const ChatbotDetail = () => {
             <TabsTrigger value="settings">Settings</TabsTrigger>
             <TabsTrigger value="test">Test chat</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
+            <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
             <TabsTrigger value="leads">Leads</TabsTrigger>
             <TabsTrigger value="appointments">Appointments</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
@@ -680,6 +682,14 @@ const ChatbotDetail = () => {
                 Save appearance
               </Button>
             </div>
+          </TabsContent>
+
+          <TabsContent value="knowledge" className="mt-6 space-y-4">
+            <KnowledgeSources
+              chatbotId={bot.id}
+              userId={bot.user_id}
+              plan={profile?.plan}
+            />
           </TabsContent>
 
           <TabsContent value="leads" className="mt-6 space-y-4">

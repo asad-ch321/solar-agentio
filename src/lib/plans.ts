@@ -134,3 +134,23 @@ export const canBookAppointments = (planId: string | null | undefined): boolean 
 
 export const canViewAdvancedAnalytics = (planId: string | null | undefined): boolean =>
   planRank(planId) >= PLAN_RANK.pro;
+
+// Knowledge file uploads (PDF / DOCX / TXT) — limits per plan.
+export type KnowledgeLimits = {
+  enabled: boolean;
+  maxFiles: number;
+  maxFileSizeMb: number;
+};
+
+const KNOWLEDGE_LIMITS: Record<PlanId, KnowledgeLimits> = {
+  free:    { enabled: false, maxFiles: 0,  maxFileSizeMb: 0 },
+  starter: { enabled: true,  maxFiles: 5,  maxFileSizeMb: 2 },
+  growth:  { enabled: true,  maxFiles: 20, maxFileSizeMb: 5 },
+  pro:     { enabled: true,  maxFiles: 100, maxFileSizeMb: 10 },
+};
+
+export const knowledgeLimits = (planId: string | null | undefined): KnowledgeLimits =>
+  KNOWLEDGE_LIMITS[(planId as PlanId) ?? "free"] ?? KNOWLEDGE_LIMITS.free;
+
+export const canUploadKnowledge = (planId: string | null | undefined): boolean =>
+  knowledgeLimits(planId).enabled;
