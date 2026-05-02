@@ -76,6 +76,7 @@ export type Database = {
           last_crawled_at: string | null
           lead_fields: Json
           name: string
+          qa_pairs: Json
           qualification_questions: Json
           source_url: string | null
           updated_at: string
@@ -96,6 +97,7 @@ export type Database = {
           last_crawled_at?: string | null
           lead_fields?: Json
           name: string
+          qa_pairs?: Json
           qualification_questions?: Json
           source_url?: string | null
           updated_at?: string
@@ -116,6 +118,7 @@ export type Database = {
           last_crawled_at?: string | null
           lead_fields?: Json
           name?: string
+          qa_pairs?: Json
           qualification_questions?: Json
           source_url?: string | null
           updated_at?: string

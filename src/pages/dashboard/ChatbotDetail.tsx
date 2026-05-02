@@ -46,6 +46,7 @@ import { LeadFieldsEditor } from "@/components/dashboard/LeadFieldsEditor";
 import { useCrawler } from "@/hooks/useCrawler";
 import { canBookAppointments, canQualifyLeads, canViewAdvancedAnalytics } from "@/lib/plans";
 import { KnowledgeSources } from "@/components/dashboard/KnowledgeSources";
+import { QaPairsEditor, QaPair, normalizeQaPairs } from "@/components/dashboard/QaPairsEditor";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -70,6 +71,7 @@ type Bot = {
   allowed_domains: string[];
   qualification_questions: string[];
   booking_enabled: boolean;
+  qa_pairs: QaPair[];
 };
 
 type Lead = {
@@ -141,6 +143,7 @@ const ChatbotDetail = () => {
           ? raw.qualification_questions.filter((q: unknown) => typeof q === "string")
           : [],
         booking_enabled: !!raw.booking_enabled,
+        qa_pairs: normalizeQaPairs(raw.qa_pairs),
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
@@ -202,6 +205,10 @@ const ChatbotDetail = () => {
           .filter((q) => q.length > 0)
           .slice(0, 10) as any,
         booking_enabled: bot.booking_enabled,
+        qa_pairs: (bot.qa_pairs ?? [])
+          .map((p) => ({ question: (p.question || "").trim(), answer: (p.answer || "").trim() }))
+          .filter((p) => p.question.length > 0 && p.answer.length > 0)
+          .slice(0, 50) as any,
       })
       .eq("id", bot.id);
     setSaving(false);
@@ -643,6 +650,12 @@ const ChatbotDetail = () => {
                   {bot.allowed_domains.length === 1 ? "" : "s"}.
                 </p>
               )}
+            </div>
+            <div className="border-t border-border pt-6">
+              <QaPairsEditor
+                value={bot.qa_pairs}
+                onChange={(next) => setBot({ ...bot, qa_pairs: next })}
+              />
             </div>
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
