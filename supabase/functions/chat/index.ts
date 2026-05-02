@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
     // 1. Load chatbot
     const { data: bot, error: botErr } = await admin
       .from("chatbots")
-      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at, allowed_domains")
+      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at, allowed_domains, qa_pairs")
       .eq("id", chatbot_id)
       .maybeSingle();
 
@@ -234,7 +234,26 @@ Deno.serve(async (req) => {
       .join("\n\n");
 
     const websiteKnowledge = (bot.faq_data || "").trim();
-    const knowledge = [websiteKnowledge, fileKnowledge].filter(Boolean).join("\n\n");
+
+    // Owner-curated Q&A pairs — bot should match these answers as closely as possible.
+    const qaPairsRaw = Array.isArray((bot as any).qa_pairs) ? (bot as any).qa_pairs : [];
+    const qaBlock = qaPairsRaw
+      .map((p: { question?: string; answer?: string }) => {
+        const q = (p?.question || "").trim();
+        const a = (p?.answer || "").trim();
+        if (!q || !a) return "";
+        return `Q: ${q}\nA: ${a}`;
+      })
+      .filter((s: string) => s.length > 0)
+      .join("\n\n");
+
+    const qaSection = qaBlock
+      ? `OWNER-CURATED Q&A (PRIORITIZE THESE EXACT ANSWERS WHEN A QUESTION CLOSELY MATCHES):\n${qaBlock}\n\n`
+      : "";
+
+    const knowledge = [qaSection ? qaSection.trim() : "", websiteKnowledge, fileKnowledge]
+      .filter(Boolean)
+      .join("\n\n");
 
     const knownLines: string[] = [];
     if (visitorName) knownLines.push(`- Visitor's name: ${visitorName}`);
