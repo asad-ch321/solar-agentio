@@ -127,6 +127,10 @@ Deno.serve(async (req) => {
       visitor && typeof visitor.name === "string" ? visitor.name.trim().slice(0, 100) : "";
     const visitorEmail =
       visitor && typeof visitor.email === "string" ? visitor.email.trim().slice(0, 255) : "";
+    const visitorId =
+      visitor && typeof visitor.id === "string"
+        ? visitor.id.trim().slice(0, 100)
+        : (visitorEmail || "");
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -140,7 +144,7 @@ Deno.serve(async (req) => {
     // 1. Load chatbot
     const { data: bot, error: botErr } = await admin
       .from("chatbots")
-      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at, allowed_domains, qa_pairs")
+      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at, allowed_domains, qa_pairs, system_prompt, persona")
       .eq("id", chatbot_id)
       .maybeSingle();
 
