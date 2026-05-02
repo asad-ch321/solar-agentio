@@ -817,6 +817,16 @@ const ChatbotDetail = () => {
             )}
           </TabsContent>
 
+          <TabsContent value="conversations" className="mt-6 space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-semibold">Conversations</h3>
+              <p className="text-sm text-muted-foreground">
+                See every chat your bot has had. Add private notes, review feedback from visitors.
+              </p>
+            </div>
+            <Conversations chatbotId={bot.id} />
+          </TabsContent>
+
           <TabsContent value="appointments" className="mt-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
