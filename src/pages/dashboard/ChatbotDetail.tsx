@@ -684,6 +684,14 @@ const ChatbotDetail = () => {
             </div>
           </TabsContent>
 
+          <TabsContent value="knowledge" className="mt-6 space-y-4">
+            <KnowledgeSources
+              chatbotId={bot.id}
+              userId={bot.user_id}
+              plan={profile?.plan}
+            />
+          </TabsContent>
+
           <TabsContent value="leads" className="mt-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
