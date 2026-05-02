@@ -303,19 +303,41 @@ export const ChatTester = ({
                 </div>
               )
             )}
-            <div
-              className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
-                m.role === "user" ? "rounded-br-sm" : "rounded-bl-sm border border-border"
-              }`}
-              style={{
-                background:
-                  m.role === "user"
-                    ? appearance.user_bubble_color
-                    : appearance.bot_bubble_color,
-                color: m.role === "user" ? "#fff" : winText,
-              }}
-            >
-              {m.content}
+            <div className="flex flex-col gap-1 max-w-[75%]">
+              <div
+                className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
+                  m.role === "user" ? "rounded-br-sm" : "rounded-bl-sm border border-border"
+                }`}
+                style={{
+                  background:
+                    m.role === "user"
+                      ? appearance.user_bubble_color
+                      : appearance.bot_bubble_color,
+                  color: m.role === "user" ? "#fff" : winText,
+                }}
+              >
+                {m.content}
+              </div>
+              {m.role === "assistant" && m.message_id && (
+                <div className="flex items-center gap-1 pl-1 opacity-70 hover:opacity-100 transition-opacity">
+                  <button
+                    type="button"
+                    onClick={() => sendFeedback(i, "up")}
+                    className={`rounded p-1 hover:bg-black/5 ${m.feedback === "up" ? "text-green-600" : "text-muted-foreground"}`}
+                    aria-label="Helpful"
+                  >
+                    <ThumbsUp className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendFeedback(i, "down")}
+                    className={`rounded p-1 hover:bg-black/5 ${m.feedback === "down" ? "text-red-600" : "text-muted-foreground"}`}
+                    aria-label="Not helpful"
+                  >
+                    <ThumbsDown className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
             </div>
             {m.role === "user" && (
               <div
