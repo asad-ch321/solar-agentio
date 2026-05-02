@@ -127,6 +127,10 @@ Deno.serve(async (req) => {
       visitor && typeof visitor.name === "string" ? visitor.name.trim().slice(0, 100) : "";
     const visitorEmail =
       visitor && typeof visitor.email === "string" ? visitor.email.trim().slice(0, 255) : "";
+    const visitorId =
+      visitor && typeof visitor.id === "string"
+        ? visitor.id.trim().slice(0, 100)
+        : (visitorEmail || "");
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -140,7 +144,7 @@ Deno.serve(async (req) => {
     // 1. Load chatbot
     const { data: bot, error: botErr } = await admin
       .from("chatbots")
-      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at, allowed_domains, qa_pairs")
+      .select("id, user_id, name, welcome_message, faq_data, is_active, credits_used, credits_reset_at, allowed_domains, qa_pairs, system_prompt, persona")
       .eq("id", chatbot_id)
       .maybeSingle();
 
@@ -255,6 +259,26 @@ Deno.serve(async (req) => {
       .filter(Boolean)
       .join("\n\n");
 
+    // Persona templates — solar-specific defaults that shape tone & focus.
+    const PERSONA_PROMPTS: Record<string, string> = {
+      residential_solar:
+        "You specialize in helping homeowners. Focus on monthly electricity bill savings, ROI/payback, rooftop suitability, net-metering, and financing options. Be friendly and use simple, non-technical language.",
+      commercial_solar:
+        "You specialize in commercial & industrial solar. Focus on capex vs opex, kW system sizing for businesses, tax benefits, depreciation, PPA options, and ROI for businesses. Be professional and consultative.",
+      support:
+        "You specialize in post-installation support. Focus on system performance, warranty claims, maintenance schedules, monitoring app help, and troubleshooting. Be patient, reassuring, and detail-oriented.",
+      custom: "",
+    };
+    const personaKey = ((bot as any).persona as string) || "residential_solar";
+    const personaInstruction = PERSONA_PROMPTS[personaKey] ?? PERSONA_PROMPTS.residential_solar;
+    const ownerSystemPrompt = ((bot as any).system_prompt as string || "").trim();
+    const personaSection = personaInstruction
+      ? `\nPERSONA: ${personaInstruction}\n`
+      : "";
+    const ownerSection = ownerSystemPrompt
+      ? `\nADDITIONAL OWNER INSTRUCTIONS:\n${ownerSystemPrompt}\n`
+      : "";
+
     const knownLines: string[] = [];
     if (visitorName) knownLines.push(`- Visitor's name: ${visitorName}`);
     if (visitorEmail) knownLines.push(`- Visitor's email: ${visitorEmail}`);
@@ -262,7 +286,8 @@ Deno.serve(async (req) => {
       ? `\nKNOWN VISITOR INFO:\n${knownLines.join("\n")}\n`
       : "";
 
-    const systemPrompt = `You are "${bot.name}", a warm, friendly personal assistant for the business. You sound like a real human teammate — never robotic, never corporate.
+    const systemPrompt = `You are "${bot.name}", a warm, friendly personal assistant for a solar energy business. You sound like a real human teammate — never robotic, never corporate.
+${personaSection}${ownerSection}
 
 The visitor has ALREADY shared their contact info, so do NOT ask for name, email, or phone again.
 ${knownBlock}
@@ -340,15 +365,23 @@ ${knowledge || "(empty)"}
       .update({ credits_used: newUsed })
       .eq("id", bot.id);
 
-    await admin.from("messages").insert({
-      chatbot_id: bot.id,
-      question,
-      answer,
-    });
+    const { data: insertedMsg } = await admin
+      .from("messages")
+      .insert({
+        chatbot_id: bot.id,
+        question,
+        answer,
+        visitor_id: visitorId || null,
+        visitor_name: visitorName || null,
+        visitor_email: visitorEmail || null,
+      })
+      .select("id")
+      .single();
 
     const pct = newUsed / limit;
     return json({
       answer,
+      message_id: insertedMsg?.id ?? null,
       needs_followup: hasNoAnswerToken,
       credits_used: newUsed,
       credits_limit: limit,

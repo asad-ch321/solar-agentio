@@ -47,6 +47,8 @@ import { useCrawler } from "@/hooks/useCrawler";
 import { canBookAppointments, canQualifyLeads, canViewAdvancedAnalytics } from "@/lib/plans";
 import { KnowledgeSources } from "@/components/dashboard/KnowledgeSources";
 import { QaPairsEditor, QaPair, normalizeQaPairs } from "@/components/dashboard/QaPairsEditor";
+import { PersonaEditor } from "@/components/dashboard/PersonaEditor";
+import { Conversations } from "@/components/dashboard/Conversations";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -72,6 +74,8 @@ type Bot = {
   qualification_questions: string[];
   booking_enabled: boolean;
   qa_pairs: QaPair[];
+  system_prompt: string;
+  persona: string;
 };
 
 type Lead = {
@@ -144,6 +148,8 @@ const ChatbotDetail = () => {
           : [],
         booking_enabled: !!raw.booking_enabled,
         qa_pairs: normalizeQaPairs(raw.qa_pairs),
+        system_prompt: typeof raw.system_prompt === "string" ? raw.system_prompt : "",
+        persona: typeof raw.persona === "string" && raw.persona.length > 0 ? raw.persona : "residential_solar",
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
@@ -209,6 +215,8 @@ const ChatbotDetail = () => {
           .map((p) => ({ question: (p.question || "").trim(), answer: (p.answer || "").trim() }))
           .filter((p) => p.question.length > 0 && p.answer.length > 0)
           .slice(0, 50) as any,
+        system_prompt: (bot.system_prompt || "").slice(0, 2000),
+        persona: bot.persona || "residential_solar",
       })
       .eq("id", bot.id);
     setSaving(false);
@@ -402,6 +410,7 @@ const ChatbotDetail = () => {
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
             <TabsTrigger value="leads">Leads</TabsTrigger>
+            <TabsTrigger value="conversations">Conversations</TabsTrigger>
             <TabsTrigger value="appointments">Appointments</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="embed">Embed code</TabsTrigger>
@@ -652,6 +661,14 @@ const ChatbotDetail = () => {
               )}
             </div>
             <div className="border-t border-border pt-6">
+              <PersonaEditor
+                persona={bot.persona}
+                systemPrompt={bot.system_prompt}
+                onPersonaChange={(v) => setBot({ ...bot, persona: v })}
+                onPromptChange={(v) => setBot({ ...bot, system_prompt: v })}
+              />
+            </div>
+            <div className="border-t border-border pt-6">
               <QaPairsEditor
                 value={bot.qa_pairs}
                 onChange={(next) => setBot({ ...bot, qa_pairs: next })}
@@ -798,6 +815,16 @@ const ChatbotDetail = () => {
                 </Table>
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="conversations" className="mt-6 space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-semibold">Conversations</h3>
+              <p className="text-sm text-muted-foreground">
+                See every chat your bot has had. Add private notes, review feedback from visitors.
+              </p>
+            </div>
+            <Conversations chatbotId={bot.id} />
           </TabsContent>
 
           <TabsContent value="appointments" className="mt-6 space-y-4">
