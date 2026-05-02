@@ -661,6 +661,14 @@ const ChatbotDetail = () => {
               )}
             </div>
             <div className="border-t border-border pt-6">
+              <PersonaEditor
+                persona={bot.persona}
+                systemPrompt={bot.system_prompt}
+                onPersonaChange={(v) => setBot({ ...bot, persona: v })}
+                onPromptChange={(v) => setBot({ ...bot, system_prompt: v })}
+              />
+            </div>
+            <div className="border-t border-border pt-6">
               <QaPairsEditor
                 value={bot.qa_pairs}
                 onChange={(next) => setBot({ ...bot, qa_pairs: next })}
