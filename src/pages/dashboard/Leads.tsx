@@ -106,7 +106,7 @@ const Leads = () => {
       extras.forEach((k) => {
         row[prettyExtra(k)] = (l.extras && l.extras[k]) ?? "";
       });
-      row["Chatbot"] = botName.get(l.chatbot_id) ?? "—";
+      row["Agent"] = botName.get(l.chatbot_id) ?? "—";
       row["Score"] = String(l.score ?? 0);
       row["Needs Follow Up"] = l.needs_followup ? "Yes" : "No";
       row["Question"] = l.unanswered_question ?? "";
@@ -120,7 +120,7 @@ const Leads = () => {
       "Email",
       "Phone",
       ...extras.map(prettyExtra),
-      "Chatbot",
+      "Agent",
       "Score",
       "Needs Follow Up",
       "Question",
@@ -209,10 +209,10 @@ const Leads = () => {
           <div className="flex items-center gap-3">
             <Select value={filter} onValueChange={setFilter}>
               <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="All chatbots" />
+                <SelectValue placeholder="All Agents" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All chatbots</SelectItem>
+                <SelectItem value="all">All Agents</SelectItem>
                 {bots.map((b) => (
                   <SelectItem key={b.id} value={b.id}>
                     {b.name}
@@ -248,7 +248,7 @@ const Leads = () => {
             <Users className="mx-auto h-10 w-10 text-muted-foreground" />
             <h3 className="mt-4 font-display text-lg font-semibold">No leads yet</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Once visitors interact with your chatbot, their contact info will appear here.
+              Once visitors interact with your Agent, their contact info will appear here.
             </p>
           </div>
         ) : (
@@ -260,7 +260,7 @@ const Leads = () => {
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Extra info</TableHead>
-                  <TableHead>Chatbot</TableHead>
+                  <TableHead>Agent</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="w-12"></TableHead>

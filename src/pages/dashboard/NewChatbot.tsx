@@ -4,21 +4,122 @@ import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, Globe, CheckCircle2, Download, AlertTriangle } from "lucide-react";
+import {
+  Loader2,
+  Globe,
+  CheckCircle2,
+  Download,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Sparkles,
+  Headphones,
+  ShoppingCart,
+  CalendarCheck,
+  HelpCircle,
+  UserCog,
+  Building2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCrawler } from "@/hooks/useCrawler";
 import { useProfile } from "@/hooks/useProfile";
 
+type RoleId =
+  | "sales"
+  | "support"
+  | "lead_qualification"
+  | "booking"
+  | "faq"
+  | "custom";
+
+type Role = {
+  id: RoleId;
+  title: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+  prompt: string;
+  persona: string;
+};
+
+const ROLES: Role[] = [
+  {
+    id: "sales",
+    title: "Sales Agent",
+    desc: "Pitch products, handle objections, and convert visitors.",
+    icon: ShoppingCart,
+    persona: "sales",
+    prompt:
+      "You are a friendly Sales Agent. Highlight benefits, handle objections politely, and guide users towards a purchase or demo.",
+  },
+  {
+    id: "support",
+    title: "Customer Support",
+    desc: "Answer product questions and troubleshoot issues 24/7.",
+    icon: Headphones,
+    persona: "support",
+    prompt:
+      "You are a helpful Customer Support Agent. Solve problems clearly, ask clarifying questions, and escalate when needed.",
+  },
+  {
+    id: "lead_qualification",
+    title: "Lead Qualification",
+    desc: "Ask the right questions and qualify visitors before handoff.",
+    icon: UserCog,
+    persona: "lead_qualification",
+    prompt:
+      "You are a Lead Qualification Agent. Ask qualifying questions (budget, timeline, need) and capture contact info.",
+  },
+  {
+    id: "booking",
+    title: "Appointment Booking",
+    desc: "Help visitors book a meeting or call with your team.",
+    icon: CalendarCheck,
+    persona: "booking",
+    prompt:
+      "You are a Booking Agent. Confirm intent, collect contact info, and propose available times for an appointment.",
+  },
+  {
+    id: "faq",
+    title: "FAQ / Knowledge",
+    desc: "Answer common questions from your website content.",
+    icon: HelpCircle,
+    persona: "faq",
+    prompt:
+      "You are an FAQ Agent. Answer accurately using only the provided knowledge. Say 'I don't know' if unsure.",
+  },
+  {
+    id: "custom",
+    title: "Custom Role",
+    desc: "Describe your own agent role in your own words.",
+    icon: Sparkles,
+    persona: "custom",
+    prompt: "",
+  },
+];
+
+const STEPS = ["Name", "Role", "Business", "Knowledge", "Review"] as const;
+
 const NewChatbot = () => {
   const { user } = useAuth();
-  const { chatbotLimit } = useProfile();
+  const { profile, chatbotLimit } = useProfile();
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [welcome, setWelcome] = useState("Hi! How can I help you today?");
+
+  const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  // Step 1
+  const [name, setName] = useState("");
+  // Step 2
+  const [roleId, setRoleId] = useState<RoleId | null>(null);
+  const [customRole, setCustomRole] = useState("");
+  // Step 3
+  const [businessName, setBusinessName] = useState(profile?.business_name ?? "");
+  const [welcome, setWelcome] = useState("Hi! How can I help you today?");
+  // Step 4
   const [siteUrl, setSiteUrl] = useState("");
   const { progress, crawl, reset } = useCrawler();
   const crawling = progress.status === "running";
@@ -29,6 +130,8 @@ const NewChatbot = () => {
     const done = Math.min(progress.pagesCrawled.length, progress.totalPlanned);
     return Math.round((done / progress.totalPlanned) * 100);
   }, [progress.pagesCrawled.length, progress.totalPlanned]);
+
+  const role = ROLES.find((r) => r.id === roleId) ?? null;
 
   const handleCrawl = async () => {
     if (!siteUrl.trim()) {
@@ -42,42 +145,51 @@ const NewChatbot = () => {
       return;
     }
     if (!result.text) {
-      toast.error("No content extracted from the site. The site may be empty, JS-rendered, or blocking crawlers.");
+      toast.error("No content extracted from the site.");
       return;
     }
-    toast.success(`Training complete! ${result.pagesCrawled.length} page${result.pagesCrawled.length === 1 ? "" : "s"} crawled.`);
+    toast.success(`Training complete! ${result.pagesCrawled.length} page(s) crawled.`);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    if (!knowledge.trim()) {
-      toast.error("Please import a website first so the AI knows what to answer.");
-      return;
-    }
-    // Enforce chatbot quota before insert.
+  const canNext = () => {
+    if (step === 0) return name.trim().length >= 2;
+    if (step === 1) return !!roleId && (roleId !== "custom" || customRole.trim().length >= 5);
+    if (step === 2) return businessName.trim().length >= 1 && welcome.trim().length >= 1;
+    if (step === 3) return knowledge.trim().length > 0;
+    return true;
+  };
+
+  const handleCreate = async () => {
+    if (!user || !role) return;
     const { count } = await supabase
       .from("chatbots")
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id);
     if ((count ?? 0) >= chatbotLimit) {
       toast.error(
-        `Your plan allows ${chatbotLimit} chatbot${chatbotLimit === 1 ? "" : "s"}. Upgrade to add more.`,
+        `Your plan allows ${chatbotLimit} agent${chatbotLimit === 1 ? "" : "s"}. Upgrade to add more.`,
         { action: { label: "Upgrade", onClick: () => navigate("/dashboard/billing") } }
       );
       return;
     }
+    const systemPrompt =
+      role.id === "custom"
+        ? `You are a custom agent. Role: ${customRole.trim()}`
+        : role.prompt;
+
     setLoading(true);
     const { data, error } = await supabase
       .from("chatbots")
       .insert({
         user_id: user.id,
-        name,
-        welcome_message: welcome,
+        name: name.trim(),
+        welcome_message: welcome.trim(),
         faq_data: knowledge,
         source_url: progress.sourceUrl ?? siteUrl.trim(),
         last_crawled_at: new Date().toISOString(),
         crawl_status: "ready",
+        persona: role.persona,
+        system_prompt: systemPrompt,
       })
       .select("id")
       .single();
@@ -86,131 +198,291 @@ const NewChatbot = () => {
       toast.error(error.message);
       return;
     }
-    toast.success("Chatbot created!");
+    toast.success("Agent created!");
     navigate(`/dashboard/chatbot/${data.id}`);
   };
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-2xl">
-        <h1 className="font-display text-3xl font-bold">Create a chatbot</h1>
-        <p className="mt-1 text-muted-foreground">Set the basics. You can update FAQs anytime.</p>
-        <form onSubmit={handleSubmit} className="mt-8 space-y-6 rounded-xl border border-border bg-card p-6">
-          <div className="space-y-2">
-            <Label htmlFor="name">Chatbot name</Label>
-            <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Support Bot" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="welcome">Welcome message</Label>
-            <Input id="welcome" required value={welcome} onChange={(e) => setWelcome(e.target.value)} />
-          </div>
-          <div className="space-y-3">
-            <Label htmlFor="site">
-              <span className="inline-flex items-center gap-2">
-                <Globe className="h-4 w-4" /> Website URL
-              </span>
-            </Label>
-            <div className="flex gap-2">
-              <Input
-                id="site"
-                type="url"
-                placeholder="https://yourcompany.com"
-                value={siteUrl}
-                onChange={(e) => setSiteUrl(e.target.value)}
-                disabled={crawling}
-              />
-              <Button type="button" onClick={handleCrawl} disabled={crawling || !siteUrl.trim()}>
-                {crawling ? (
-                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Learning…</>
-                ) : (
-                  <><Download className="mr-2 h-4 w-4" /> Train AI</>
+      <div className="mx-auto max-w-3xl">
+        <div className="mb-6">
+          <h1 className="font-display text-3xl font-bold">Create your Agent</h1>
+          <p className="mt-1 text-muted-foreground">
+            We'll set things up step-by-step. It only takes a minute.
+          </p>
+        </div>
+
+        {/* Stepper */}
+        <div className="mb-8 flex items-center gap-2">
+          {STEPS.map((label, i) => {
+            const done = i < step;
+            const active = i === step;
+            return (
+              <div key={label} className="flex flex-1 items-center gap-2">
+                <div
+                  className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                    done
+                      ? "bg-primary text-primary-foreground"
+                      : active
+                        ? "bg-primary/15 text-primary ring-2 ring-primary"
+                        : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+                </div>
+                <span
+                  className={`hidden text-xs sm:inline ${
+                    active ? "font-semibold text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {label}
+                </span>
+                {i < STEPS.length - 1 && (
+                  <div className={`h-px flex-1 ${done ? "bg-primary" : "bg-border"}`} />
                 )}
-              </Button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-6 md:p-8">
+          {/* STEP 0: Name */}
+          {step === 0 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold">What should we call your Agent?</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Give it a clear name so you can identify it later.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="name">Agent name</Label>
+                <Input
+                  id="name"
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Acme Sales Agent"
+                />
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground whitespace-pre-line">
-              {"Crawl up to 100 pages\n"}
-            </p>
-            {crawling && (
-              <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-2 font-medium">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {progress.totalPlanned > 0
-                      ? `Crawling page ${progress.pagesCrawled.length} of ${progress.totalPlanned}…`
-                      : "Discovering pages…"}
+          )}
+
+          {/* STEP 1: Role */}
+          {step === 1 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold">What role will this Agent play?</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Pick the closest match — you can customize later.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {ROLES.map((r) => {
+                  const Icon = r.icon;
+                  const selected = roleId === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setRoleId(r.id)}
+                      className={`flex items-start gap-3 rounded-lg border p-4 text-left transition-all ${
+                        selected
+                          ? "border-primary bg-primary/5 ring-2 ring-primary/40"
+                          : "border-border hover:border-primary/40 hover:bg-muted/40"
+                      }`}
+                    >
+                      <div
+                        className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md ${
+                          selected ? "bg-primary text-primary-foreground" : "bg-muted"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="font-semibold text-sm">{r.title}</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">{r.desc}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {roleId === "custom" && (
+                <div className="space-y-2">
+                  <Label htmlFor="customRole">Describe the role</Label>
+                  <Textarea
+                    id="customRole"
+                    rows={3}
+                    value={customRole}
+                    onChange={(e) => setCustomRole(e.target.value)}
+                    placeholder="e.g. A solar consultant for homeowners in California who helps estimate savings and book site visits."
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* STEP 2: Business */}
+          {step === 2 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold">Tell us about your business</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  This helps your Agent introduce itself naturally.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="biz">
+                  <span className="inline-flex items-center gap-2">
+                    <Building2 className="h-4 w-4" /> Business name
                   </span>
-                  <span className="text-muted-foreground">{percent}%</span>
+                </Label>
+                <Input
+                  id="biz"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="Acme Inc."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="welcome">First message visitors will see</Label>
+                <Textarea
+                  id="welcome"
+                  rows={2}
+                  value={welcome}
+                  onChange={(e) => setWelcome(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Knowledge */}
+          {step === 3 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold">Train your Agent</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Paste your website URL — we'll crawl up to 100 pages.
+                </p>
+              </div>
+              <div className="space-y-3">
+                <Label htmlFor="site">
+                  <span className="inline-flex items-center gap-2">
+                    <Globe className="h-4 w-4" /> Website URL
+                  </span>
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="site"
+                    type="url"
+                    placeholder="https://yourcompany.com"
+                    value={siteUrl}
+                    onChange={(e) => setSiteUrl(e.target.value)}
+                    disabled={crawling}
+                  />
+                  <Button type="button" onClick={handleCrawl} disabled={crawling || !siteUrl.trim()}>
+                    {crawling ? (
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Learning…</>
+                    ) : (
+                      <><Download className="mr-2 h-4 w-4" /> Train AI</>
+                    )}
+                  </Button>
                 </div>
-                <Progress value={percent} className="h-1.5" />
-                {progress.currentUrl && (
-                  <div className="truncate font-mono text-muted-foreground" title={progress.currentUrl}>
-                    {progress.currentUrl}
+                {crawling && (
+                  <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="inline-flex items-center gap-2 font-medium">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        {progress.totalPlanned > 0
+                          ? `Crawling page ${progress.pagesCrawled.length} of ${progress.totalPlanned}…`
+                          : "Discovering pages…"}
+                      </span>
+                      <span className="text-muted-foreground">{percent}%</span>
+                    </div>
+                    <Progress value={percent} className="h-1.5" />
+                    {progress.currentUrl && (
+                      <div className="truncate font-mono text-muted-foreground" title={progress.currentUrl}>
+                        {progress.currentUrl}
+                      </div>
+                    )}
                   </div>
                 )}
-                <div className="text-muted-foreground">
-                  {progress.words.toLocaleString()} words extracted
-                  {progress.failedPages.length > 0 && <> · {progress.failedPages.length} failed</>}
-                </div>
-              </div>
-            )}
-            {progress.status === "done" && (
-              <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                  <div>
-                    Training complete! AI learned from{" "}
-                    <span className="font-semibold">{progress.pagesCrawled.length}</span> page
-                    {progress.pagesCrawled.length === 1 ? "" : "s"} ·{" "}
-                    <span className="font-semibold">{progress.words.toLocaleString()}</span> words ·{" "}
-                    <span className="font-semibold">{progress.length.toLocaleString()}</span> characters on{" "}
-                    <span className="font-mono">{progress.sourceUrl}</span>.
+                {progress.status === "done" && (
+                  <div className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-xs">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
+                    <div>
+                      Trained on <span className="font-semibold">{progress.pagesCrawled.length}</span> page
+                      {progress.pagesCrawled.length === 1 ? "" : "s"} ·{" "}
+                      <span className="font-semibold">{progress.words.toLocaleString()}</span> words.
+                    </div>
                   </div>
-                </div>
-                {progress.pagesCrawled.length > 1 && (
-                  <details className="text-muted-foreground">
-                    <summary className="cursor-pointer">View crawled pages ({progress.pagesCrawled.length})</summary>
-                    <ul className="ml-4 mt-1 max-h-48 list-disc space-y-0.5 overflow-auto">
-                      {progress.pagesCrawled.map((p) => (
-                        <li key={p} className="font-mono break-all">{p}</li>
-                      ))}
-                    </ul>
-                  </details>
                 )}
-                {progress.failedPages.length > 0 && (
-                  <details className="text-muted-foreground">
-                    <summary className="cursor-pointer inline-flex items-center gap-1">
-                      <AlertTriangle className="h-3 w-3" />
-                      {progress.failedPages.length} page{progress.failedPages.length === 1 ? "" : "s"} skipped
-                    </summary>
-                    <ul className="ml-4 mt-1 max-h-32 list-disc space-y-0.5 overflow-auto">
-                      {progress.failedPages.map((p) => (
-                        <li key={p.url} className="font-mono break-all">
-                          {p.url} <span className="not-italic text-muted-foreground">— {p.reason}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
+                {progress.status === "error" && (
+                  <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                    <span>{progress.error}</span>
+                  </div>
                 )}
               </div>
-            )}
-            {progress.status === "error" && (
-              <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
-                <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-                <span>{progress.error}</span>
+            </div>
+          )}
+
+          {/* STEP 4: Review */}
+          {step === 4 && role && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold">Review & launch</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Quickly check the details before we create your Agent.
+                </p>
               </div>
-            )}
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => navigate("/dashboard")}>Cancel</Button>
-            <Button type="submit" disabled={loading || !knowledge.trim()}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create chatbot
+              <div className="grid gap-3 text-sm">
+                <Row label="Agent name" value={name} />
+                <Row label="Role" value={role.id === "custom" ? `Custom — ${customRole}` : role.title} />
+                <Row label="Business" value={businessName} />
+                <Row label="Welcome message" value={welcome} />
+                <Row
+                  label="Knowledge"
+                  value={`${progress.pagesCrawled.length} page(s) · ${progress.words.toLocaleString()} words`}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Footer nav */}
+          <div className="mt-8 flex items-center justify-between border-t border-border pt-5">
+            <Button
+              variant="ghost"
+              onClick={() => (step === 0 ? navigate("/dashboard") : setStep(step - 1))}
+              disabled={loading}
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              {step === 0 ? "Cancel" : "Back"}
             </Button>
+            {step < STEPS.length - 1 ? (
+              <Button onClick={() => setStep(step + 1)} disabled={!canNext()}>
+                Continue <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            ) : (
+              <Button onClick={handleCreate} disabled={loading || !canNext()}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Create Agent
+              </Button>
+            )}
           </div>
-        </form>
+        </div>
       </div>
     </DashboardLayout>
   );
 };
+
+const Row = ({ label, value }: { label: string; value: string }) => (
+  <div className="flex flex-col gap-0.5 rounded-lg border border-border bg-muted/30 p-3 sm:flex-row sm:items-center sm:gap-4">
+    <div className="w-40 flex-shrink-0 text-xs uppercase tracking-wide text-muted-foreground">
+      {label}
+    </div>
+    <div className="text-sm break-words">{value || <span className="text-muted-foreground">—</span>}</div>
+  </div>
+);
 
 export default NewChatbot;

@@ -89,7 +89,7 @@ const Settings = () => {
 
   const deleteAccount = async () => {
     const ok = confirm(
-      "Permanently delete your account, chatbots, leads, and messages? This cannot be undone."
+      "Permanently delete your account, Agents, leads, and messages? This cannot be undone."
     );
     if (!ok) return;
     if (!user) return;

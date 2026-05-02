@@ -133,7 +133,7 @@ const ChatbotDetail = () => {
     (async () => {
       const { data, error } = await supabase.from("chatbots").select("*").eq("id", id).maybeSingle();
       if (error || !data) {
-        toast.error("Chatbot not found");
+        toast.error("Agent not found");
         navigate("/dashboard");
         return;
       }
@@ -365,10 +365,10 @@ const ChatbotDetail = () => {
   };
 
   const remove = async () => {
-    if (!bot || !confirm("Delete this chatbot? This cannot be undone.")) return;
+    if (!bot || !confirm("Delete this Agent? This cannot be undone.")) return;
     const { error } = await supabase.from("chatbots").delete().eq("id", bot.id);
     if (error) return toast.error(error.message);
-    toast.success("Chatbot deleted");
+    toast.success("Agent deleted");
     navigate("/dashboard");
   };
 
@@ -518,7 +518,7 @@ const ChatbotDetail = () => {
               ) : null}
               {!crawling && crawlProgress.status === "idle" && !(bot.crawl_status === "ready" && bot.faq_data) && (
                 <p className="text-xs text-muted-foreground">
-                  Enter your website URL and click <strong>Re-crawl Website</strong> to update what the chatbot knows.
+                  Enter your website URL and click <strong>Re-crawl Website</strong> to update what the Agent knows.
                 </p>
               )}
             </div>
@@ -535,7 +535,7 @@ const ChatbotDetail = () => {
                     <ListChecks className="h-4 w-4" /> Lead qualification questions
                   </Label>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Custom questions the chatbot asks every visitor before answering. Use these to score lead quality
+                    Custom questions the Agent asks every visitor before answering. Use these to score lead quality
                     (e.g. "What's your monthly electricity bill?", "Do you own your home?").
                   </p>
                 </div>
@@ -623,7 +623,7 @@ const ChatbotDetail = () => {
                   <Link to="/dashboard/billing" className="text-primary hover:underline">
                     Upgrade to Pro
                   </Link>{" "}
-                  to let visitors book appointments through your chatbot.
+                  to let visitors book appointments through your Agent.
                 </p>
               )}
             </div>
@@ -631,7 +631,7 @@ const ChatbotDetail = () => {
               <div>
                 <Label className="text-base">Allowed domains</Label>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Restrict where this chatbot can be embedded. One domain per line (e.g. <code>example.com</code>).
+                  Restrict where this Agent can be embedded. One domain per line (e.g. <code>example.com</code>).
                   Subdomains are matched automatically. Leave empty to allow embedding on any site.
                 </p>
               </div>
@@ -651,7 +651,7 @@ const ChatbotDetail = () => {
               />
               {(bot.allowed_domains?.length ?? 0) === 0 ? (
                 <p className="text-xs text-amber-600 dark:text-amber-400">
-                  ⚠️ No domain restrictions — anyone with your embed code can use this chatbot on any website.
+                  ⚠️ No domain restrictions — anyone with your embed code can use this Agent on any website.
                 </p>
               ) : (
                 <p className="text-xs text-emerald-600 dark:text-emerald-400">
@@ -684,7 +684,7 @@ const ChatbotDetail = () => {
 
           <TabsContent value="test" className="mt-6">
             <p className="mb-3 text-sm text-muted-foreground">
-              Try your chatbot in real time. Each message counts toward your monthly quota.
+              Try your Agent in real time. Each message counts toward your monthly quota.
             </p>
             <ChatTester
               chatbotId={bot.id}
@@ -725,7 +725,7 @@ const ChatbotDetail = () => {
           <TabsContent value="leads" className="mt-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-display text-lg font-semibold">Leads for this chatbot</h3>
+                <h3 className="font-display text-lg font-semibold">Leads for this Agent</h3>
                 <p className="text-sm text-muted-foreground">{leads.length} total</p>
               </div>
               <Button onClick={exportLeadsCsv} variant="outline" size="sm">
@@ -834,7 +834,7 @@ const ChatbotDetail = () => {
                   <CalendarClock className="h-5 w-5" /> Appointments
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  {appointments.length} total · booked through your chatbot
+                  {appointments.length} total · booked through your Agent
                 </p>
               </div>
               {!bookingAllowed && (
@@ -860,7 +860,7 @@ const ChatbotDetail = () => {
                 <h3 className="mt-4 font-display text-lg font-semibold">No appointments yet</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {bot.booking_enabled
-                    ? "When visitors book through your chatbot, they'll show up here."
+                    ? "When visitors book through your Agent, they'll show up here."
                     : "Enable appointment booking in Settings to start receiving bookings."}
                 </p>
               </div>
@@ -1057,7 +1057,7 @@ const ChatbotDetail = () => {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              The chat widget will appear in the bottom-right corner of your site, branded with your chatbot's name and welcome message.
+              The chat widget will appear in the bottom-right corner of your site, branded with your Agent's name and welcome message.
             </p>
           </TabsContent>
         </Tabs>
