@@ -154,11 +154,11 @@ const Dashboard = () => {
       <div className="space-y-8">
         <div className="flex items-end justify-between">
           <div>
-            <h1 className="font-display text-3xl font-bold">My Chatbots</h1>
-            <p className="text-muted-foreground">Manage and deploy your AI assistants.</p>
+            <h1 className="font-display text-3xl font-bold">My Agents</h1>
+            <p className="text-muted-foreground">Manage and deploy your AI Agents.</p>
           </div>
           <Button asChild>
-            <Link to="/dashboard/new"><Plus className="mr-2 h-4 w-4" /> New Chatbot</Link>
+            <Link to="/dashboard/new"><Plus className="mr-2 h-4 w-4" /> New Agent</Link>
           </Button>
         </div>
 
@@ -169,11 +169,11 @@ const Dashboard = () => {
                 <Zap className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Messages used this month (all chatbots)</p>
+                <p className="text-sm text-muted-foreground">Messages used this month (all Agents)</p>
                 <p className="font-display text-xl font-semibold">
                   {totalUsed.toLocaleString()} / {totalLimit.toLocaleString()}
                 </p>
-                <p className="text-xs text-muted-foreground">{creditLimit.toLocaleString()} messages per chatbot</p>
+                <p className="text-xs text-muted-foreground">{creditLimit.toLocaleString()} messages per Agent</p>
               </div>
             </div>
             <div className="rounded-full bg-secondary px-3 py-1 text-xs font-medium uppercase tracking-wide">
@@ -184,7 +184,7 @@ const Dashboard = () => {
           {anyWarning && !anyExhausted && (
             <div className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
               <AlertTriangle className="h-4 w-4" />
-              <span>One or more chatbots have used 80%+ of their messages.</span>
+              <span>One or more Agents have used 80%+ of their messages.</span>
             </div>
           )}
           {anyExhausted && (
@@ -192,9 +192,9 @@ const Dashboard = () => {
               <div className="flex items-center gap-3">
                 <Sparkles className="h-5 w-5" />
                 <div>
-                  <p className="font-semibold">A chatbot is out of messages</p>
+                  <p className="font-semibold">An Agent is out of messages</p>
                   <p className="text-sm opacity-90">
-                    {isFree ? "Upgrade to Pro for 3,000 messages per chatbot." : "Add 10,000 extra messages for $5."}
+                    {isFree ? "Upgrade to Pro for 3,000 messages per Agent." : "Add 10,000 extra messages for $5."}
                   </p>
                 </div>
               </div>
@@ -235,7 +235,7 @@ const Dashboard = () => {
                   <TrendingUp className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Active chatbots</p>
+                  <p className="text-xs text-muted-foreground">Active Agents</p>
                   <p className="font-display text-xl font-semibold">
                     {bots.filter((b) => b.is_active).length} / {bots.length}
                   </p>
@@ -262,7 +262,7 @@ const Dashboard = () => {
               </div>
             </div>
             <div className="rounded-xl border border-border bg-card p-5">
-              <h3 className="mb-4 font-display text-sm font-semibold">Messages by chatbot</h3>
+              <h3 className="mb-4 font-display text-sm font-semibold">Messages by Agent</h3>
               <div className="h-[220px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={perBotSeries} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
@@ -288,10 +288,10 @@ const Dashboard = () => {
         ) : bots.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-12 text-center">
             <Bot className="mx-auto h-10 w-10 text-muted-foreground" />
-            <h3 className="mt-4 font-display text-lg font-semibold">No chatbots yet</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Create your first chatbot in less than a minute.</p>
+            <h3 className="mt-4 font-display text-lg font-semibold">No Agents yet</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Create your first Agent in less than a minute.</p>
             <Button className="mt-4" asChild>
-              <Link to="/dashboard/new"><Plus className="mr-2 h-4 w-4" /> Create chatbot</Link>
+              <Link to="/dashboard/new"><Plus className="mr-2 h-4 w-4" /> Create Agent</Link>
             </Button>
           </div>
         ) : (

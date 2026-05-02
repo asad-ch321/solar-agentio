@@ -40,8 +40,8 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
       </header>
       <div className="container grid gap-8 py-8 md:grid-cols-[220px_1fr]">
         <aside className="space-y-1">
-          {navItem("/dashboard/new", "New Chatbot", Plus)}
-          {navItem("/dashboard", "My Chatbots", LayoutDashboard)}
+          {navItem("/dashboard/new", "New Agent", Plus)}
+          {navItem("/dashboard", "My Agents", LayoutDashboard)}
           {navItem("/dashboard/leads", "Leads", Users)}
           {navItem("/dashboard/billing", "Billing", CreditCard)}
           {navItem("/dashboard/settings", "Settings", Settings)}
