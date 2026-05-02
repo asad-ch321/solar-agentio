@@ -365,15 +365,23 @@ ${knowledge || "(empty)"}
       .update({ credits_used: newUsed })
       .eq("id", bot.id);
 
-    await admin.from("messages").insert({
-      chatbot_id: bot.id,
-      question,
-      answer,
-    });
+    const { data: insertedMsg } = await admin
+      .from("messages")
+      .insert({
+        chatbot_id: bot.id,
+        question,
+        answer,
+        visitor_id: visitorId || null,
+        visitor_name: visitorName || null,
+        visitor_email: visitorEmail || null,
+      })
+      .select("id")
+      .single();
 
     const pct = newUsed / limit;
     return json({
       answer,
+      message_id: insertedMsg?.id ?? null,
       needs_followup: hasNoAnswerToken,
       credits_used: newUsed,
       credits_limit: limit,
