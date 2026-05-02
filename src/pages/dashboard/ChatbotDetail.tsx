@@ -651,6 +651,12 @@ const ChatbotDetail = () => {
                 </p>
               )}
             </div>
+            <div className="border-t border-border pt-6">
+              <QaPairsEditor
+                value={bot.qa_pairs}
+                onChange={(next) => setBot({ ...bot, qa_pairs: next })}
+              />
+            </div>
             <div className="flex justify-end">
               <Button onClick={save} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
