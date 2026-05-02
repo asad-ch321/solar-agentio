@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Auth = () => {
@@ -100,12 +101,11 @@ const Auth = () => {
     try {
       const plan = params.get("plan");
       const dest = plan ? `/dashboard/billing?plan=${plan}` : "/dashboard";
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}${dest}` },
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}${dest}`,
       });
-      if (error) {
-        toast.error(error.message || "Google sign-in failed");
+      if (result.error) {
+        toast.error(result.error.message || "Google sign-in failed");
       }
       // OAuth flow redirects the browser; nothing to do here on success.
     } catch (err: any) {
