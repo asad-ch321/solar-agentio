@@ -266,6 +266,63 @@
     if (history.length > 30) history = history.slice(-30);
     return d;
   }
+
+  function addSources(items) {
+    if (!items || !items.length) return;
+    var s = document.createElement("div");
+    s.className = "bb-sources";
+    s.textContent = "Source: " + items.join(", ");
+    msgsEl.appendChild(s);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
+  // ---------- Solar Savings Calculator ----------
+  function isSavingsIntent(q) {
+    return /\b(saving|save|bill|payback|roi|how much|cost|kwh|electricity|estimate|calculator)\b/i.test(q);
+  }
+  var calcShown = false;
+  function renderCalculator() {
+    if (calcShown) return;
+    calcShown = true;
+    var row = document.createElement("div");
+    row.className = "bb-row bot";
+    var box = document.createElement("div");
+    box.className = "bb-calc";
+    box.innerHTML =
+      '<label>☀️ Quick Solar Savings Estimate</label>' +
+      '<input id="bb-calc-bill" type="number" min="20" placeholder="Avg monthly electricity bill ($)" />' +
+      '<input id="bb-calc-rate" type="number" step="0.01" min="0.05" placeholder="Cost per kWh (default 0.15)" style="margin-top:6px" />' +
+      '<button id="bb-calc-go" type="button">Calculate my savings</button>';
+    row.appendChild(box);
+    msgsEl.appendChild(row);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    box.querySelector("#bb-calc-go").addEventListener("click", function () {
+      var bill = parseFloat(box.querySelector("#bb-calc-bill").value);
+      var rate = parseFloat(box.querySelector("#bb-calc-rate").value) || 0.15;
+      if (!bill || bill < 20) {
+        addMsg("Please enter a valid monthly bill (at least $20).", "bot");
+        return;
+      }
+      // Simple estimation: solar offsets ~85% of bill, system ~$1000/kW, 5kW typical for $150 bill
+      var monthlyKwh = bill / rate;
+      var systemKw = Math.max(3, Math.min(15, Math.round(monthlyKwh / 120)));
+      var systemCost = systemKw * 1000; // post-incentive ballpark
+      var monthlySavings = Math.round(bill * 0.85);
+      var yearlySavings = monthlySavings * 12;
+      var payback = (systemCost / yearlySavings).toFixed(1);
+      var twentyYr = yearlySavings * 20 - systemCost;
+      var summary =
+        "Based on a $" + bill + "/mo bill:\n" +
+        "• Recommended system: ~" + systemKw + " kW\n" +
+        "• Estimated monthly savings: ~$" + monthlySavings + "\n" +
+        "• Payback period: ~" + payback + " years\n" +
+        "• 20-year net savings: ~$" + twentyYr.toLocaleString() + "\n\n" +
+        "Want a precise quote? Just say \"book appointment\" 😊";
+      box.style.opacity = "0.6";
+      box.querySelector("#bb-calc-go").disabled = true;
+      addMsg(summary, "bot");
+    });
+  }
   function addTyping() {
     var row = document.createElement("div");
     row.className = "bb-row bot";
