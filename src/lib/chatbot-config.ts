@@ -71,19 +71,19 @@ export type Appearance = {
 };
 
 export const DEFAULT_APPEARANCE: Appearance = {
-  primary_color: "#1a3a8f",
-  bubble_color: "#1a3a8f",
+  primary_color: "#f97316",
+  bubble_color: "#f97316",
   bubble_position: "bottom-right",
   bubble_size: "medium",
   bubble_icon_url: "",
 
-  header_bg: "#1a3a8f",
+  header_bg: "#f97316",
   header_text_color: "#ffffff",
   header_text: "",
   header_logo_url: "",
   bot_avatar_url: "",
   chat_bg: "#f8fafc",
-  user_bubble_color: "#1a3a8f",
+  user_bubble_color: "#f97316",
   bot_bubble_color: "#ffffff",
 
   theme: "light",
