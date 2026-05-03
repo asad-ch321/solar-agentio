@@ -148,7 +148,12 @@
       "#bb-footer a{color:" + footerColor + ";text-decoration:none}" +
       ".bb-suggestions{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 4px}" +
       ".bb-chip{background:" + (dark ? "#1e293b" : "#fff") + ";color:" + BUB + ";border:1px solid " + BUB + ";padding:6px 10px;border-radius:14px;font-size:12px;cursor:pointer;font-family:inherit;line-height:1.2;transition:background .15s}" +
-      ".bb-chip:hover{background:" + BUB + ";color:#fff}";
+      ".bb-chip:hover{background:" + BUB + ";color:#fff}" +
+      ".bb-sources{font-size:10px;color:" + (dark ? "#94a3b8" : "#64748b") + ";margin:2px 0 0 8px;font-style:italic;line-height:1.3}" +
+      ".bb-calc{background:" + (dark ? "#1e293b" : "#f8fafc") + ";border:1px solid " + BUB + ";border-radius:10px;padding:10px;margin:6px 0;font-size:13px}" +
+      ".bb-calc label{display:block;font-weight:600;margin-bottom:6px;color:" + winText + "}" +
+      ".bb-calc input{width:100%;padding:8px;border:1px solid " + inputBorder + ";background:" + inputBg + ";color:" + winText + ";border-radius:6px;font-size:13px;box-sizing:border-box;font-family:inherit}" +
+      ".bb-calc button{margin-top:8px;background:" + BUB + ";color:#fff;border:none;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer;font-size:13px;width:100%;font-family:inherit}";
     styleEl.textContent = css;
 
     // Update bubble icon if a custom one is set
