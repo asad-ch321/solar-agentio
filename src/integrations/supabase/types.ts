@@ -377,7 +377,15 @@ export type Database = {
           ip_hash?: string
           request_count?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "rate_limits_chatbot_id_fkey"
+            columns: ["chatbot_id"]
+            isOneToOne: false
+            referencedRelation: "chatbots"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       subscriptions: {
         Row: {

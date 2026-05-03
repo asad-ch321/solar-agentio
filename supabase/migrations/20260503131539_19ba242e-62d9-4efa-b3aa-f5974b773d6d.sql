@@ -1,0 +1,1 @@
+ALTER TABLE public.rate_limits ADD CONSTRAINT rate_limits_chatbot_id_fkey FOREIGN KEY (chatbot_id) REFERENCES public.chatbots(id) ON DELETE CASCADE;
