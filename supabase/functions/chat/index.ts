@@ -222,6 +222,7 @@ Deno.serve(async (req) => {
     // visitor's name, answers from the knowledge base, and asks for an
     // email when it cannot answer — all via natural conversation.
     const NO_ANSWER = "__NO_ANSWER__";
+    const SUGGESTIONS_TAG = "SUGGESTIONS:";
 
     // Pull file-upload knowledge sources (PDF/DOCX/TXT) added by the owner.
     const { data: sources } = await admin
@@ -304,6 +305,13 @@ STYLE:
 - Never invent specific facts (prices, hours, contact details, team names) not in the knowledge base.
 - Never print raw URLs. Never mention "knowledge base" or "training data".
 
+AFTER YOUR ANSWER:
+On a brand-new final line, append exactly: ${SUGGESTIONS_TAG} ["q1","q2","q3"]
+- Replace q1/q2/q3 with 2-3 short, natural follow-up questions the visitor would likely ask NEXT, written from the visitor's perspective (first person, e.g. "How much can I save?", "Do you offer financing?").
+- Each must be ≤ 60 characters, distinct, relevant to the conversation, and answerable from the knowledge base when possible.
+- It MUST be valid JSON array of strings on one line. No commentary.
+- If you used ${NO_ANSWER}, still include this tag with helpful next questions.
+
 KNOWLEDGE BASE:
 """
 ${knowledge || "(empty)"}
@@ -352,8 +360,26 @@ ${knowledge || "(empty)"}
     // Detect "cannot answer" → flag this conversation for team follow-up.
     const hasNoAnswerToken = rawAnswer.includes(NO_ANSWER);
 
+    // Extract suggested follow-ups (if present) and strip from visible answer.
+    let suggestions: string[] = [];
+    let cleaned = rawAnswer;
+    const sIdx = cleaned.lastIndexOf(SUGGESTIONS_TAG);
+    if (sIdx !== -1) {
+      const tail = cleaned.slice(sIdx + SUGGESTIONS_TAG.length).trim();
+      cleaned = cleaned.slice(0, sIdx).trim();
+      try {
+        const parsed = JSON.parse(tail);
+        if (Array.isArray(parsed)) {
+          suggestions = parsed
+            .filter((s) => typeof s === "string")
+            .map((s) => s.trim().slice(0, 80))
+            .filter((s) => s.length > 0)
+            .slice(0, 3);
+        }
+      } catch { /* ignore malformed JSON */ }
+    }
     // Strip the sentinel token from the visible message.
-    let answer = rawAnswer.replace(new RegExp(NO_ANSWER, "g"), "").trim();
+    let answer = cleaned.replace(new RegExp(NO_ANSWER, "g"), "").trim();
     if (!answer) {
       answer = `That's a great question${visitorName ? ", " + visitorName : ""}! I don't have that information right now, but one of our team members will contact you shortly${visitorEmail ? " at " + visitorEmail : ""}. Is there anything else I can help you with? 😊`;
     }
@@ -381,6 +407,7 @@ ${knowledge || "(empty)"}
     const pct = newUsed / limit;
     return json({
       answer,
+      suggestions,
       message_id: insertedMsg?.id ?? null,
       needs_followup: hasNoAnswerToken,
       credits_used: newUsed,

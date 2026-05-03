@@ -89,12 +89,59 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Simple lead score: 20 points per qualification answer (max 100),
-    // +20 if a phone number was provided. Owners can sort/filter on this.
+    // Heuristic baseline (used as fallback if AI scoring fails).
     let score = 0;
-    score += Math.min(80, Object.keys(qualClean).length * 20);
+    score += Math.min(60, Object.keys(qualClean).length * 15);
     if (phoneClean) score += 20;
     if (score > 100) score = 100;
+
+    // AI-powered solar lead scoring (0-100) based on qualification signals.
+    // Looks for high-intent buying signals: ownership, bill size, timeline, budget.
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (LOVABLE_API_KEY && Object.keys(qualClean).length > 0) {
+      try {
+        const qaText = Object.entries(qualClean)
+          .map(([q, a]) => `Q: ${q}\nA: ${a}`)
+          .join("\n\n");
+        const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash-lite",
+            temperature: 0.2,
+            max_tokens: 80,
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You score solar sales leads from 0-100 based on buying intent. Higher = ready to buy. Signals to weigh: home/business ownership, monthly electricity bill (>$150 = strong), timeline (sooner = better), budget readiness, decision-maker status, roof condition, and clear interest in installation. Reply with ONLY a JSON object: {\"score\": <number>, \"reason\": \"<short>\"}.",
+              },
+              {
+                role: "user",
+                content: `Lead: ${name}\nPhone provided: ${phoneClean ? "yes" : "no"}\n\nQualification answers:\n${qaText}`,
+              },
+            ],
+          }),
+        });
+        if (aiRes.ok) {
+          const data = await aiRes.json();
+          const raw: string = (data?.choices?.[0]?.message?.content ?? "").trim();
+          const m = raw.match(/\{[\s\S]*\}/);
+          if (m) {
+            const parsed = JSON.parse(m[0]);
+            const aiScore = Number(parsed?.score);
+            if (Number.isFinite(aiScore)) {
+              score = Math.max(0, Math.min(100, Math.round(aiScore)));
+            }
+          }
+        }
+      } catch (e) {
+        console.error("ai score error", e);
+      }
+    }
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -175,11 +222,7 @@ Deno.serve(async (req) => {
       return json({ error: "Could not save lead" }, 500);
     }
 
-    // TODO: Send email notification to chatbot owner when Lovable Emails is set up.
-    // Subject: `New lead from ${bot.name}!` — include name, email, phone, question.
-    console.log(`[lead] new lead for chatbot ${chatbot_id} (${cleanEmail}) — owner notification pending email setup`);
-
-    return json({ ok: true, created: true });
+    return json({ ok: true, created: true, score });
   } catch (e) {
     console.error("lead fn error:", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);

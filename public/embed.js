@@ -145,7 +145,10 @@
       "#bb-send{background:" + BUB + ";color:#fff;border:none;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer;font-size:14px}" +
       "#bb-send:disabled{opacity:.5;cursor:not-allowed}" +
       "#bb-footer{padding:6px;text-align:center;font-size:11px;color:" + footerColor + ";background:" + winBg + ";border-top:1px solid " + footerBorder + "}" +
-      "#bb-footer a{color:" + footerColor + ";text-decoration:none}";
+      "#bb-footer a{color:" + footerColor + ";text-decoration:none}" +
+      ".bb-suggestions{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 4px}" +
+      ".bb-chip{background:" + (dark ? "#1e293b" : "#fff") + ";color:" + BUB + ";border:1px solid " + BUB + ";padding:6px 10px;border-radius:14px;font-size:12px;cursor:pointer;font-family:inherit;line-height:1.2;transition:background .15s}" +
+      ".bb-chip:hover{background:" + BUB + ";color:#fff}";
     styleEl.textContent = css;
 
     // Update bubble icon if a custom one is set
@@ -268,6 +271,34 @@
     msgsEl.appendChild(row);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return row;
+  }
+
+  var suggestionsEl = null;
+  function clearSuggestions() {
+    if (suggestionsEl && suggestionsEl.parentNode) suggestionsEl.parentNode.removeChild(suggestionsEl);
+    suggestionsEl = null;
+  }
+  function renderSuggestions(items) {
+    clearSuggestions();
+    if (stepIdx !== -1) return; // not in free-chat mode
+    suggestionsEl = document.createElement("div");
+    suggestionsEl.className = "bb-suggestions";
+    items.forEach(function (text) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bb-chip";
+      btn.textContent = text;
+      btn.addEventListener("click", function () {
+        if (sendBtn.disabled) return;
+        clearSuggestions();
+        addMsg(text, "user");
+        handleChat(text);
+      });
+      suggestionsEl.appendChild(btn);
+    });
+    // Insert above the form so chips sit just under the conversation.
+    formEl.parentNode.insertBefore(suggestionsEl, formEl);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
   }
 
   function saveLead(unanswered, needsFollowup) {
@@ -455,6 +486,7 @@
 
   function handleChat(q) {
     sendBtn.disabled = true;
+    clearSuggestions();
     var typing = addTyping();
     var payloadHistory = history.slice(0, -1).map(function (m) {
       return { role: m.role, content: m.content };
@@ -484,6 +516,9 @@
           addMsg(res.body.answer || "Let me connect you with our team.", "bot");
           if (res.body.needs_followup) {
             saveLead(q, true);
+          }
+          if (Array.isArray(res.body.suggestions) && res.body.suggestions.length > 0) {
+            renderSuggestions(res.body.suggestions);
           }
         }
       })
