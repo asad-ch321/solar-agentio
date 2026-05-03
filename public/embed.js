@@ -444,6 +444,7 @@
           });
         }
         BOOKING_ENABLED = !!cfg.booking_enabled;
+          if (cfg.persona) PERSONA = cfg.persona;
           BOT_NAME = cfg.name || "";
           BUSINESS_NAME = cfg.business_name || cfg.name || "";
           var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name || "Chat";
