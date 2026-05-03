@@ -345,7 +345,11 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
   }
   const finalHome = canonicalize(home.finalUrl || startUrl);
   const baseHost = new URL(finalHome).hostname;
-  const homeText = extractText(home.body);
+  let homeText = extractText(home.body);
+  const spaFallback = homeText.length < 600
+    ? await extractSpaFallbackFromScripts(home.body, finalHome, baseHost)
+    : { text: "", links: [] };
+  if (spaFallback.text) homeText = [homeText, spaFallback.text].filter(Boolean).join("\n\n");
   if (homeText.length < 40) {
     return { error: "Could not extract meaningful content. The site may render with JavaScript or block crawlers.", status: 422 };
   }
@@ -362,7 +366,7 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
 
   // Always also seed with homepage links so we cover sites without sitemaps.
   const homeLinks = extractInternalLinks(home.body, finalHome);
-  for (const u of homeLinks) {
+  for (const u of [...homeLinks, ...spaFallback.links]) {
     if (planned.size >= MAX_PAGES) break;
     planned.add(canonicalize(u));
   }
@@ -427,7 +431,11 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
       await emit({ type: "failed", url: next, reason: "Non-HTML content" });
       return true;
     }
-    const text = extractText(res.body);
+    let text = extractText(res.body);
+    const fallback = text.length < 400
+      ? await extractSpaFallbackFromScripts(res.body, res.finalUrl, baseHost)
+      : { text: "", links: [] };
+    if (fallback.text) text = [text, fallback.text].filter(Boolean).join("\n\n");
     if (text.length < 80) {
       failed.push({ url: next, reason: "No readable text" });
       await emit({ type: "failed", url: next, reason: "No readable text" });
@@ -447,7 +455,7 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
 
     // BFS: harvest fresh links if we still have room and the planned queue is shallow.
     if (pages.length + worklist.length - cursor < MAX_PAGES) {
-      const newLinks = extractInternalLinks(res.body, res.finalUrl);
+      const newLinks = [...extractInternalLinks(res.body, res.finalUrl), ...fallback.links];
       let added = 0;
       for (const l of newLinks) {
         if (seen.has(l)) continue;
