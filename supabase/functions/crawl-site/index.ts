@@ -239,6 +239,25 @@ async function fetchWithTimeout(
   }
 }
 
+async function extractSpaFallbackFromScripts(html: string, pageUrl: string, baseHost: string): Promise<{ text: string; links: string[] }> {
+  const scriptUrls = extractScriptUrls(html, pageUrl).slice(0, 6);
+  const textParts: string[] = [];
+  const links = new Set<string>();
+  await Promise.all(scriptUrls.map(async (scriptUrl) => {
+    const res = await fetchWithTimeout(scriptUrl, PAGE_TIMEOUT_MS, "application/javascript,text/javascript,*/*");
+    if (!res.ok) return;
+    const extracted = extractTextFromJavaScript(res.body);
+    if (extracted.text) textParts.push(extracted.text);
+    for (const path of extracted.links) {
+      try {
+        const u = canonicalize(new URL(path, pageUrl).toString());
+        if (!shouldSkipUrl(u, baseHost)) links.add(u);
+      } catch { /* ignore */ }
+    }
+  }));
+  return { text: Array.from(new Set(textParts)).join("\n"), links: Array.from(links) };
+}
+
 // Try to discover the sitemap (sitemap.xml; recurse into sitemap indexes, with caps).
 async function discoverFromSitemap(baseUrl: string, baseHost: string): Promise<string[]> {
   const collected = new Set<string>();
