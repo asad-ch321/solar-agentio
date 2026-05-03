@@ -273,6 +273,34 @@
     return row;
   }
 
+  var suggestionsEl = null;
+  function clearSuggestions() {
+    if (suggestionsEl && suggestionsEl.parentNode) suggestionsEl.parentNode.removeChild(suggestionsEl);
+    suggestionsEl = null;
+  }
+  function renderSuggestions(items) {
+    clearSuggestions();
+    if (stepIdx !== -1) return; // not in free-chat mode
+    suggestionsEl = document.createElement("div");
+    suggestionsEl.className = "bb-suggestions";
+    items.forEach(function (text) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bb-chip";
+      btn.textContent = text;
+      btn.addEventListener("click", function () {
+        if (sendBtn.disabled) return;
+        clearSuggestions();
+        addMsg(text, "user");
+        handleChat(text);
+      });
+      suggestionsEl.appendChild(btn);
+    });
+    // Insert above the form so chips sit just under the conversation.
+    formEl.parentNode.insertBefore(suggestionsEl, formEl);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
   function saveLead(unanswered, needsFollowup) {
     if (!collected.email) return Promise.resolve();
     var extras = {};
