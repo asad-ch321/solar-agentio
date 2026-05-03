@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   UserCog,
   Building2,
   FileText,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -125,6 +126,8 @@ const NewChatbot = () => {
   const { progress, crawl, reset } = useCrawler();
   const crawling = progress.status === "running";
   const [manualText, setManualText] = useState("");
+  const [parsingFile, setParsingFile] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [trainMode, setTrainMode] = useState<"website" | "manual">("website");
   const knowledge = trainMode === "website" ? progress.text : manualText.trim();
 
@@ -133,6 +136,53 @@ const NewChatbot = () => {
     const done = Math.min(progress.pagesCrawled.length, progress.totalPlanned);
     return Math.round((done / progress.totalPlanned) * 100);
   }, [progress.pagesCrawled.length, progress.totalPlanned]);
+
+  const handleManualFile = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    const allowed = ["pdf", "docx", "txt", "md"];
+    if (!allowed.includes(ext)) {
+      toast.error(`Unsupported file. Allowed: ${allowed.join(", ")}`);
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("File too large (max 20 MB).");
+      return;
+    }
+    setParsingFile(true);
+    try {
+      let text = "";
+      const buf = new Uint8Array(await file.arrayBuffer());
+      if (ext === "pdf") {
+        const { extractText, getDocumentProxy } = await import("unpdf");
+        const pdf = await getDocumentProxy(buf);
+        const res = await extractText(pdf, { mergePages: true });
+        text = Array.isArray(res.text) ? res.text.join("\n") : String(res.text || "");
+      } else if (ext === "docx") {
+        const mammoth = (await import("mammoth")).default ?? (await import("mammoth"));
+        const result = await (mammoth as any).extractRawText({ arrayBuffer: buf.buffer });
+        text = String(result?.value || "");
+      } else {
+        text = new TextDecoder("utf-8").decode(buf);
+      }
+      text = text.replace(/\u0000/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+      if (!text) {
+        toast.error("No readable text found in file.");
+        return;
+      }
+      setManualText((prev) => {
+        const header = `\n\n--- ${file.name} ---\n`;
+        return prev ? `${prev}${header}${text}` : `${header.trim()}\n${text}`;
+      });
+      toast.success(`Imported ${text.length.toLocaleString()} characters from ${file.name}`);
+    } catch (e) {
+      toast.error("Failed to read file", { description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setParsingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   const role = ROLES.find((r) => r.id === roleId) ?? null;
 
