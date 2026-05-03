@@ -64,9 +64,8 @@ function shouldSkipUrl(urlStr: string, baseHost: string): boolean {
     const u = new URL(urlStr);
     if (!["http:", "https:"].includes(u.protocol)) return true;
     if (!sameRegistrableDomain(u.hostname, baseHost)) return true;
-    // Per spec: skip URLs containing "#" or "?".
-    if (urlStr.includes("#")) return true;
-    if (u.search) return true;
+    // Skip URLs that look like auth/cart/etc. (path based check below).
+    // Allow query strings — many CMSs (WordPress, Shopify) rely on them for content.
     if (SKIP_PATH_RE.test(u.pathname)) return true;
     if (SKIP_EXT_RE.test(u.pathname)) return true;
     return false;
@@ -79,6 +78,9 @@ function canonicalize(urlStr: string): string {
   try {
     const u = new URL(urlStr);
     u.hash = "";
+    // Strip common tracking params for de-duplication.
+    const drop = ["utm_source","utm_medium","utm_campaign","utm_term","utm_content","gclid","fbclid","mc_cid","mc_eid","ref","ref_src"];
+    drop.forEach((k) => u.searchParams.delete(k));
     // Strip trailing slash (except root) for de-duplication.
     if (u.pathname.length > 1 && u.pathname.endsWith("/")) {
       u.pathname = u.pathname.replace(/\/+$/, "");
