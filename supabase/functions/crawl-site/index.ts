@@ -346,7 +346,7 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
   const finalHome = canonicalize(home.finalUrl || startUrl);
   const baseHost = new URL(finalHome).hostname;
   let homeText = extractText(home.body);
-  const spaFallback = homeText.length < 600
+  const spaFallback = homeText.length < 3_000 || extractInternalLinks(home.body, finalHome).length === 0
     ? await extractSpaFallbackFromScripts(home.body, finalHome, baseHost)
     : { text: "", links: [] };
   if (spaFallback.text) homeText = [homeText, spaFallback.text].filter(Boolean).join("\n\n");
@@ -432,7 +432,7 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
       return true;
     }
     let text = extractText(res.body);
-    const fallback = text.length < 400
+    const fallback = text.length < 3_000 || extractInternalLinks(res.body, res.finalUrl).length === 0
       ? await extractSpaFallbackFromScripts(res.body, res.finalUrl, baseHost)
       : { text: "", links: [] };
     if (fallback.text) text = [text, fallback.text].filter(Boolean).join("\n\n");
