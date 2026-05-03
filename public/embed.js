@@ -42,6 +42,7 @@
   var PLAN = "free";
   var QUALIFICATION_QUESTIONS = [];
   var BOOKING_ENABLED = false;
+  var PERSONA = "residential_solar";
   var qualIdx = -1;
   var qualAnswers = {};
   var bookingMode = null;
@@ -148,7 +149,12 @@
       "#bb-footer a{color:" + footerColor + ";text-decoration:none}" +
       ".bb-suggestions{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 4px}" +
       ".bb-chip{background:" + (dark ? "#1e293b" : "#fff") + ";color:" + BUB + ";border:1px solid " + BUB + ";padding:6px 10px;border-radius:14px;font-size:12px;cursor:pointer;font-family:inherit;line-height:1.2;transition:background .15s}" +
-      ".bb-chip:hover{background:" + BUB + ";color:#fff}";
+      ".bb-chip:hover{background:" + BUB + ";color:#fff}" +
+      ".bb-sources{font-size:10px;color:" + (dark ? "#94a3b8" : "#64748b") + ";margin:2px 0 0 8px;font-style:italic;line-height:1.3}" +
+      ".bb-calc{background:" + (dark ? "#1e293b" : "#f8fafc") + ";border:1px solid " + BUB + ";border-radius:10px;padding:10px;margin:6px 0;font-size:13px}" +
+      ".bb-calc label{display:block;font-weight:600;margin-bottom:6px;color:" + winText + "}" +
+      ".bb-calc input{width:100%;padding:8px;border:1px solid " + inputBorder + ";background:" + inputBg + ";color:" + winText + ";border-radius:6px;font-size:13px;box-sizing:border-box;font-family:inherit}" +
+      ".bb-calc button{margin-top:8px;background:" + BUB + ";color:#fff;border:none;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer;font-size:13px;width:100%;font-family:inherit}";
     styleEl.textContent = css;
 
     // Update bubble icon if a custom one is set
@@ -260,6 +266,63 @@
     history.push({ role: who === "user" ? "user" : "assistant", content: text });
     if (history.length > 30) history = history.slice(-30);
     return d;
+  }
+
+  function addSources(items) {
+    if (!items || !items.length) return;
+    var s = document.createElement("div");
+    s.className = "bb-sources";
+    s.textContent = "Source: " + items.join(", ");
+    msgsEl.appendChild(s);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
+  // ---------- Solar Savings Calculator ----------
+  function isSavingsIntent(q) {
+    return /\b(saving|save|bill|payback|roi|how much|cost|kwh|electricity|estimate|calculator)\b/i.test(q);
+  }
+  var calcShown = false;
+  function renderCalculator() {
+    if (calcShown) return;
+    calcShown = true;
+    var row = document.createElement("div");
+    row.className = "bb-row bot";
+    var box = document.createElement("div");
+    box.className = "bb-calc";
+    box.innerHTML =
+      '<label>☀️ Quick Solar Savings Estimate</label>' +
+      '<input id="bb-calc-bill" type="number" min="20" placeholder="Avg monthly electricity bill ($)" />' +
+      '<input id="bb-calc-rate" type="number" step="0.01" min="0.05" placeholder="Cost per kWh (default 0.15)" style="margin-top:6px" />' +
+      '<button id="bb-calc-go" type="button">Calculate my savings</button>';
+    row.appendChild(box);
+    msgsEl.appendChild(row);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    box.querySelector("#bb-calc-go").addEventListener("click", function () {
+      var bill = parseFloat(box.querySelector("#bb-calc-bill").value);
+      var rate = parseFloat(box.querySelector("#bb-calc-rate").value) || 0.15;
+      if (!bill || bill < 20) {
+        addMsg("Please enter a valid monthly bill (at least $20).", "bot");
+        return;
+      }
+      // Simple estimation: solar offsets ~85% of bill, system ~$1000/kW, 5kW typical for $150 bill
+      var monthlyKwh = bill / rate;
+      var systemKw = Math.max(3, Math.min(15, Math.round(monthlyKwh / 120)));
+      var systemCost = systemKw * 1000; // post-incentive ballpark
+      var monthlySavings = Math.round(bill * 0.85);
+      var yearlySavings = monthlySavings * 12;
+      var payback = (systemCost / yearlySavings).toFixed(1);
+      var twentyYr = yearlySavings * 20 - systemCost;
+      var summary =
+        "Based on a $" + bill + "/mo bill:\n" +
+        "• Recommended system: ~" + systemKw + " kW\n" +
+        "• Estimated monthly savings: ~$" + monthlySavings + "\n" +
+        "• Payback period: ~" + payback + " years\n" +
+        "• 20-year net savings: ~$" + twentyYr.toLocaleString() + "\n\n" +
+        "Want a precise quote? Just say \"book appointment\" 😊";
+      box.style.opacity = "0.6";
+      box.querySelector("#bb-calc-go").disabled = true;
+      addMsg(summary, "bot");
+    });
   }
   function addTyping() {
     var row = document.createElement("div");
@@ -381,6 +444,7 @@
           });
         }
         BOOKING_ENABLED = !!cfg.booking_enabled;
+          if (cfg.persona) PERSONA = cfg.persona;
           BOT_NAME = cfg.name || "";
           BUSINESS_NAME = cfg.business_name || cfg.name || "";
           var headerText = (cfg.appearance && cfg.appearance.header_text) || cfg.name || "Chat";
@@ -514,11 +578,18 @@
           addMsg(res.body && res.body.message ? res.body.message : "Sorry, something went wrong.", "bot");
         } else {
           addMsg(res.body.answer || "Let me connect you with our team.", "bot");
+          if (Array.isArray(res.body.sources) && res.body.sources.length > 0) {
+            addSources(res.body.sources);
+          }
           if (res.body.needs_followup) {
             saveLead(q, true);
           }
           if (Array.isArray(res.body.suggestions) && res.body.suggestions.length > 0) {
             renderSuggestions(res.body.suggestions);
+          }
+          // Trigger inline calculator on savings-related questions (residential persona only).
+          if (PERSONA !== "support" && isSavingsIntent(q)) {
+            renderCalculator();
           }
         }
       })

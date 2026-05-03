@@ -223,6 +223,7 @@ Deno.serve(async (req) => {
     // email when it cannot answer — all via natural conversation.
     const NO_ANSWER = "__NO_ANSWER__";
     const SUGGESTIONS_TAG = "SUGGESTIONS:";
+    const SOURCES_TAG = "SOURCES:";
 
     // Pull file-upload knowledge sources (PDF/DOCX/TXT) added by the owner.
     const { data: sources } = await admin
@@ -239,6 +240,14 @@ Deno.serve(async (req) => {
       .join("\n\n");
 
     const websiteKnowledge = (bot.faq_data || "").trim();
+
+    // Build a labeled source catalog so the AI can cite the exact source(s) it used.
+    const sourceCatalog: string[] = [];
+    if (qaBlock) sourceCatalog.push("Owner Q&A");
+    if (websiteKnowledge) sourceCatalog.push("Website");
+    (sources || []).forEach((s: any) => {
+      if ((s.extracted_text || "").trim()) sourceCatalog.push(s.file_name);
+    });
 
     // Owner-curated Q&A pairs — bot should match these answers as closely as possible.
     const qaPairsRaw = Array.isArray((bot as any).qa_pairs) ? (bot as any).qa_pairs : [];
@@ -312,6 +321,11 @@ On a brand-new final line, append exactly: ${SUGGESTIONS_TAG} ["q1","q2","q3"]
 - It MUST be valid JSON array of strings on one line. No commentary.
 - If you used ${NO_ANSWER}, still include this tag with helpful next questions.
 
+THEN on the very next line, append exactly: ${SOURCES_TAG} ["src1","src2"]
+- Pick 1-3 source titles you actually used from this list: ${JSON.stringify(sourceCatalog)}.
+- If you did not use any source (greeting, ${NO_ANSWER}, or chitchat), use an empty array: ${SOURCES_TAG} []
+- Use exact titles from the list. JSON array of strings, one line, no commentary.
+
 KNOWLEDGE BASE:
 """
 ${knowledge || "(empty)"}
@@ -363,6 +377,22 @@ ${knowledge || "(empty)"}
     // Extract suggested follow-ups (if present) and strip from visible answer.
     let suggestions: string[] = [];
     let cleaned = rawAnswer;
+    let citedSources: string[] = [];
+    const srcIdx = cleaned.lastIndexOf(SOURCES_TAG);
+    if (srcIdx !== -1) {
+      const tail = cleaned.slice(srcIdx + SOURCES_TAG.length).trim();
+      cleaned = cleaned.slice(0, srcIdx).trim();
+      try {
+        const parsed = JSON.parse(tail);
+        if (Array.isArray(parsed)) {
+          citedSources = parsed
+            .filter((s) => typeof s === "string")
+            .map((s) => s.trim().slice(0, 120))
+            .filter((s) => s.length > 0 && sourceCatalog.includes(s))
+            .slice(0, 3);
+        }
+      } catch { /* ignore */ }
+    }
     const sIdx = cleaned.lastIndexOf(SUGGESTIONS_TAG);
     if (sIdx !== -1) {
       const tail = cleaned.slice(sIdx + SUGGESTIONS_TAG.length).trim();
@@ -408,6 +438,7 @@ ${knowledge || "(empty)"}
     return json({
       answer,
       suggestions,
+      sources: citedSources,
       message_id: insertedMsg?.id ?? null,
       needs_followup: hasNoAnswerToken,
       credits_used: newUsed,
