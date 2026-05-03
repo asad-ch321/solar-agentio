@@ -273,6 +273,27 @@ const ChatbotDetail = () => {
     toast.success(`Re-trained on ${result.pagesCrawled.length} page${result.pagesCrawled.length === 1 ? "" : "s"} (${result.length.toLocaleString()} characters).`);
   };
 
+  const saveManualTraining = async () => {
+    if (!bot) return;
+    const text = manualText.trim();
+    if (text.length < 20) {
+      toast.error("Please enter at least 20 characters of training content.");
+      return;
+    }
+    setSavingManual(true);
+    const { error } = await supabase
+      .from("chatbots")
+      .update({ faq_data: text, crawl_status: "ready" })
+      .eq("id", bot.id);
+    setSavingManual(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setBot({ ...bot, faq_data: text, crawl_status: "ready" });
+    toast.success("Manual training saved.");
+  };
+
   // Fields enabled by the bot owner — used to drive both the leads table columns
   // and the CSV export, so users only see what they actually collect.
   const enabledFields = useMemo(
