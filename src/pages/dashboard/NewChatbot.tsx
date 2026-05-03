@@ -365,9 +365,44 @@ const NewChatbot = () => {
               <div>
                 <h2 className="font-display text-xl font-semibold">Train your Agent</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Paste your website URL — we'll crawl up to 100 pages.
+                  Crawl your website automatically, or paste your own knowledge text manually.
                 </p>
               </div>
+              <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
+                <button
+                  type="button"
+                  onClick={() => setTrainMode("website")}
+                  className={`rounded-md px-3 py-2 text-sm font-medium transition ${
+                    trainMode === "website" ? "bg-background shadow text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  <Globe className="mr-2 inline h-4 w-4" /> Crawl website
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrainMode("manual")}
+                  className={`rounded-md px-3 py-2 text-sm font-medium transition ${
+                    trainMode === "manual" ? "bg-background shadow text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  <FileText className="mr-2 inline h-4 w-4" /> Manual text
+                </button>
+              </div>
+              {trainMode === "manual" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="manual-text">Paste FAQs, product info, scripts…</Label>
+                  <Textarea
+                    id="manual-text"
+                    rows={10}
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    placeholder={"e.g.\nQ: Do you offer free quotes?\nA: Yes, we provide free site evaluations within 48 hours.\n\nOur services: …"}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {manualText.trim().length.toLocaleString()} characters · minimum 20 to continue.
+                  </p>
+                </div>
+              ) : (
               <div className="space-y-3">
                 <Label htmlFor="site">
                   <span className="inline-flex items-center gap-2">
@@ -427,6 +462,7 @@ const NewChatbot = () => {
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 
