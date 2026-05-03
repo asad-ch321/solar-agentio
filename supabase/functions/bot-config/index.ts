@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
 
   const { data, error } = await admin
     .from("chatbots")
-    .select("id, user_id, name, welcome_message, is_active, appearance, lead_fields, allowed_domains, qualification_questions, booking_enabled")
+    .select("id, user_id, name, welcome_message, is_active, appearance, lead_fields, allowed_domains, qualification_questions, booking_enabled, persona")
     .eq("id", chatbot_id)
     .maybeSingle();
 
