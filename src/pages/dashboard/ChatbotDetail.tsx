@@ -34,7 +34,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertTriangle, CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
-import { CalendarClock, ListChecks, Lock, Plus, Star, X } from "lucide-react";
+import { CalendarClock, FileText, ListChecks, Lock, Plus, Star, X } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -120,6 +121,8 @@ const ChatbotDetail = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [siteUrl, setSiteUrl] = useState("");
+  const [manualText, setManualText] = useState("");
+  const [savingManual, setSavingManual] = useState(false);
   const { progress: crawlProgress, crawl: runCrawl, reset: resetCrawl } = useCrawler();
   const crawling = crawlProgress.status === "running";
   const crawlPercent = useMemo(() => {
@@ -153,6 +156,7 @@ const ChatbotDetail = () => {
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
+      setManualText(normalized.faq_data ?? "");
       const since = new Date();
       since.setDate(since.getDate() - 30);
       const [{ data: leadData }, { data: msgData }, { data: apptData }] = await Promise.all([
