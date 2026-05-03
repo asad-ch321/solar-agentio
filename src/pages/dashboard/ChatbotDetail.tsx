@@ -547,6 +547,31 @@ const ChatbotDetail = () => {
                 </p>
               )}
             </div>
+            <div className="space-y-3 border-t border-border pt-6">
+              <div>
+                <Label className="text-base inline-flex items-center gap-2">
+                  <FileText className="h-4 w-4" /> Manual training content
+                </Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Paste FAQs, product info, or scripts directly. This is combined with website content to train your Agent.
+                </p>
+              </div>
+              <Textarea
+                rows={8}
+                value={manualText}
+                onChange={(e) => setManualText(e.target.value)}
+                placeholder={"e.g.\nQ: Do you offer free quotes?\nA: Yes — within 48 hours.\n\nServices: …"}
+              />
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">
+                  {manualText.trim().length.toLocaleString()} characters
+                </span>
+                <Button type="button" size="sm" onClick={saveManualTraining} disabled={savingManual}>
+                  {savingManual && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save manual training
+                </Button>
+              </div>
+            </div>
             <div className="border-t border-border pt-6">
               <LeadFieldsEditor
                 fields={bot.lead_fields}
