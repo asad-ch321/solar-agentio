@@ -42,6 +42,7 @@
   var PLAN = "free";
   var QUALIFICATION_QUESTIONS = [];
   var BOOKING_ENABLED = false;
+  var PERSONA = "residential_solar";
   var qualIdx = -1;
   var qualAnswers = {};
   var bookingMode = null;
