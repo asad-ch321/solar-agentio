@@ -93,6 +93,12 @@ function canonicalize(urlStr: string): string {
 
 // ---------- HTML / text extraction ----------
 function extractText(html: string): string {
+  const metaParts: string[] = [];
+  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  if (title) metaParts.push(title);
+  const metaRe = /<meta\s+[^>]*(?:name|property)\s*=\s*["'](?:description|keywords|og:title|og:description|twitter:title|twitter:description)["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>/gi;
+  let metaMatch: RegExpExecArray | null;
+  while ((metaMatch = metaRe.exec(html)) !== null) metaParts.push(metaMatch[1]);
   let s = html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -109,6 +115,7 @@ function extractText(html: string): string {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
     .replace(/&apos;/gi, "'");
+  s = [metaParts.join("\n"), s].filter(Boolean).join("\n\n");
   s = s.replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n\n").replace(/^\s+|\s+$/g, "");
   return s;
 }
@@ -134,6 +141,49 @@ function extractInternalLinks(html: string, baseUrl: string): string[] {
     } catch { /* ignore */ }
   }
   return Array.from(found);
+}
+
+function extractScriptUrls(html: string, baseUrl: string): string[] {
+  const base = new URL(baseUrl);
+  const found = new Set<string>();
+  const re = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const src = m[1].trim();
+    if (!src || /^(data:|blob:)/i.test(src)) continue;
+    try {
+      const u = new URL(src, base);
+      if (!sameRegistrableDomain(u.hostname, base.hostname)) continue;
+      if (/\.m?js(?:\?|$)/i.test(u.pathname)) found.add(u.toString());
+    } catch { /* ignore */ }
+  }
+  return Array.from(found);
+}
+
+function extractTextFromJavaScript(js: string): { text: string; links: string[] } {
+  const chunks: string[] = [];
+  const links = new Set<string>();
+  const strRe = /(["'`])((?:\\.|(?!\1)[\s\S]){3,}?)\1/g;
+  let m: RegExpExecArray | null;
+  while ((m = strRe.exec(js)) !== null) {
+    let value = m[2]
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, " ")
+      .replace(/\\t/g, " ")
+      .replace(/\\"/g, '"')
+      .replace(/\\'/g, "'")
+      .replace(/\\`/g, "`");
+    if (/^\/[a-z0-9][a-z0-9/_-]*(?:\/[a-z0-9_-]+)?$/i.test(value)) links.add(value);
+    value = value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    if (value.length < 24 || value.length > 600) continue;
+    if (!/[a-zA-Z]/.test(value) || !/[\s.,!?-]/.test(value)) continue;
+    if (/^(className|aria-|https?:|\/assets\/|data:image|function|return |const |let |var )/i.test(value)) continue;
+    chunks.push(value);
+  }
+  return {
+    text: Array.from(new Set(chunks)).slice(0, 350).join("\n"),
+    links: Array.from(links),
+  };
 }
 
 // Lightweight sitemap.xml parser (handles sitemapindex + urlset, including .xml.gz is NOT supported).
@@ -187,6 +237,25 @@ async function fetchWithTimeout(
   } finally {
     clearTimeout(t);
   }
+}
+
+async function extractSpaFallbackFromScripts(html: string, pageUrl: string, baseHost: string): Promise<{ text: string; links: string[] }> {
+  const scriptUrls = extractScriptUrls(html, pageUrl).slice(0, 6);
+  const textParts: string[] = [];
+  const links = new Set<string>();
+  await Promise.all(scriptUrls.map(async (scriptUrl) => {
+    const res = await fetchWithTimeout(scriptUrl, PAGE_TIMEOUT_MS, "application/javascript,text/javascript,*/*");
+    if (!res.ok) return;
+    const extracted = extractTextFromJavaScript(res.body);
+    if (extracted.text) textParts.push(extracted.text);
+    for (const path of extracted.links) {
+      try {
+        const u = canonicalize(new URL(path, pageUrl).toString());
+        if (!shouldSkipUrl(u, baseHost)) links.add(u);
+      } catch { /* ignore */ }
+    }
+  }));
+  return { text: Array.from(new Set(textParts)).join("\n"), links: Array.from(links) };
 }
 
 // Try to discover the sitemap (sitemap.xml; recurse into sitemap indexes, with caps).
@@ -276,7 +345,11 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
   }
   const finalHome = canonicalize(home.finalUrl || startUrl);
   const baseHost = new URL(finalHome).hostname;
-  const homeText = extractText(home.body);
+  let homeText = extractText(home.body);
+  const spaFallback = homeText.length < 3_000 || extractInternalLinks(home.body, finalHome).length === 0
+    ? await extractSpaFallbackFromScripts(home.body, finalHome, baseHost)
+    : { text: "", links: [] };
+  if (spaFallback.text) homeText = [homeText, spaFallback.text].filter(Boolean).join("\n\n");
   if (homeText.length < 40) {
     return { error: "Could not extract meaningful content. The site may render with JavaScript or block crawlers.", status: 422 };
   }
@@ -293,7 +366,7 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
 
   // Always also seed with homepage links so we cover sites without sitemaps.
   const homeLinks = extractInternalLinks(home.body, finalHome);
-  for (const u of homeLinks) {
+  for (const u of [...homeLinks, ...spaFallback.links]) {
     if (planned.size >= MAX_PAGES) break;
     planned.add(canonicalize(u));
   }
@@ -358,7 +431,11 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
       await emit({ type: "failed", url: next, reason: "Non-HTML content" });
       return true;
     }
-    const text = extractText(res.body);
+    let text = extractText(res.body);
+    const fallback = text.length < 3_000 || extractInternalLinks(res.body, res.finalUrl).length === 0
+      ? await extractSpaFallbackFromScripts(res.body, res.finalUrl, baseHost)
+      : { text: "", links: [] };
+    if (fallback.text) text = [text, fallback.text].filter(Boolean).join("\n\n");
     if (text.length < 80) {
       failed.push({ url: next, reason: "No readable text" });
       await emit({ type: "failed", url: next, reason: "No readable text" });
@@ -378,7 +455,7 @@ async function runCrawl(startUrl: string, emit: (e: CrawlEvent) => void | Promis
 
     // BFS: harvest fresh links if we still have room and the planned queue is shallow.
     if (pages.length + worklist.length - cursor < MAX_PAGES) {
-      const newLinks = extractInternalLinks(res.body, res.finalUrl);
+      const newLinks = [...extractInternalLinks(res.body, res.finalUrl), ...fallback.links];
       let added = 0;
       for (const l of newLinks) {
         if (seen.has(l)) continue;
