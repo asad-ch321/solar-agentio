@@ -576,11 +576,18 @@
           addMsg(res.body && res.body.message ? res.body.message : "Sorry, something went wrong.", "bot");
         } else {
           addMsg(res.body.answer || "Let me connect you with our team.", "bot");
+          if (Array.isArray(res.body.sources) && res.body.sources.length > 0) {
+            addSources(res.body.sources);
+          }
           if (res.body.needs_followup) {
             saveLead(q, true);
           }
           if (Array.isArray(res.body.suggestions) && res.body.suggestions.length > 0) {
             renderSuggestions(res.body.suggestions);
+          }
+          // Trigger inline calculator on savings-related questions (residential persona only).
+          if (PERSONA !== "support" && isSavingsIntent(q)) {
+            renderCalculator();
           }
         }
       })
