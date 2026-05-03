@@ -440,7 +440,29 @@ const NewChatbot = () => {
               </div>
               {trainMode === "manual" ? (
                 <div className="space-y-2">
-                  <Label htmlFor="manual-text">Paste FAQs, product info, scripts…</Label>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Label htmlFor="manual-text">Paste FAQs, product info, scripts…</Label>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.docx,.txt,.md"
+                      className="hidden"
+                      onChange={(e) => handleManualFile(e.target.files)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={parsingFile}
+                    >
+                      {parsingFile ? (
+                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Reading…</>
+                      ) : (
+                        <><Upload className="mr-2 h-4 w-4" /> Upload file (PDF, DOCX, TXT)</>
+                      )}
+                    </Button>
+                  </div>
                   <Textarea
                     id="manual-text"
                     rows={10}
@@ -449,7 +471,7 @@ const NewChatbot = () => {
                     placeholder={"e.g.\nQ: Do you offer free quotes?\nA: Yes, we provide free site evaluations within 48 hours.\n\nOur services: …"}
                   />
                   <p className="text-xs text-muted-foreground">
-                    {manualText.trim().length.toLocaleString()} characters · minimum 20 to continue.
+                    {manualText.trim().length.toLocaleString()} characters · minimum 20 to continue. You can paste text and/or upload files.
                   </p>
                 </div>
               ) : (
