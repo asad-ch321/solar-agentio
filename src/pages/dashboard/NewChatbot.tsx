@@ -21,6 +21,7 @@ import {
   HelpCircle,
   UserCog,
   Building2,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -123,7 +124,9 @@ const NewChatbot = () => {
   const [siteUrl, setSiteUrl] = useState("");
   const { progress, crawl, reset } = useCrawler();
   const crawling = progress.status === "running";
-  const knowledge = progress.text;
+  const [manualText, setManualText] = useState("");
+  const [trainMode, setTrainMode] = useState<"website" | "manual">("website");
+  const knowledge = trainMode === "website" ? progress.text : manualText.trim();
 
   const percent = useMemo(() => {
     if (progress.totalPlanned === 0) return 0;
@@ -155,7 +158,7 @@ const NewChatbot = () => {
     if (step === 0) return name.trim().length >= 2;
     if (step === 1) return !!roleId && (roleId !== "custom" || customRole.trim().length >= 5);
     if (step === 2) return businessName.trim().length >= 1 && welcome.trim().length >= 1;
-    if (step === 3) return knowledge.trim().length > 0;
+    if (step === 3) return knowledge.length > 20;
     return true;
   };
 
@@ -185,8 +188,8 @@ const NewChatbot = () => {
         name: name.trim(),
         welcome_message: welcome.trim(),
         faq_data: knowledge,
-        source_url: progress.sourceUrl ?? siteUrl.trim(),
-        last_crawled_at: new Date().toISOString(),
+        source_url: trainMode === "website" ? (progress.sourceUrl ?? siteUrl.trim()) : null,
+        last_crawled_at: trainMode === "website" ? new Date().toISOString() : null,
         crawl_status: "ready",
         persona: role.persona,
         system_prompt: systemPrompt,
