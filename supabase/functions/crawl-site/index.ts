@@ -93,6 +93,12 @@ function canonicalize(urlStr: string): string {
 
 // ---------- HTML / text extraction ----------
 function extractText(html: string): string {
+  const metaParts: string[] = [];
+  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  if (title) metaParts.push(title);
+  const metaRe = /<meta\s+[^>]*(?:name|property)\s*=\s*["'](?:description|keywords|og:title|og:description|twitter:title|twitter:description)["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>/gi;
+  let metaMatch: RegExpExecArray | null;
+  while ((metaMatch = metaRe.exec(html)) !== null) metaParts.push(metaMatch[1]);
   let s = html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -109,6 +115,7 @@ function extractText(html: string): string {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
     .replace(/&apos;/gi, "'");
+  s = [metaParts.join("\n"), s].filter(Boolean).join("\n\n");
   s = s.replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n\n").replace(/^\s+|\s+$/g, "");
   return s;
 }
@@ -134,6 +141,49 @@ function extractInternalLinks(html: string, baseUrl: string): string[] {
     } catch { /* ignore */ }
   }
   return Array.from(found);
+}
+
+function extractScriptUrls(html: string, baseUrl: string): string[] {
+  const base = new URL(baseUrl);
+  const found = new Set<string>();
+  const re = /<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const src = m[1].trim();
+    if (!src || /^(data:|blob:)/i.test(src)) continue;
+    try {
+      const u = new URL(src, base);
+      if (!sameRegistrableDomain(u.hostname, base.hostname)) continue;
+      if (/\.m?js(?:\?|$)/i.test(u.pathname)) found.add(u.toString());
+    } catch { /* ignore */ }
+  }
+  return Array.from(found);
+}
+
+function extractTextFromJavaScript(js: string): { text: string; links: string[] } {
+  const chunks: string[] = [];
+  const links = new Set<string>();
+  const strRe = /(["'`])((?:\\.|(?!\1)[\s\S]){3,}?)\1/g;
+  let m: RegExpExecArray | null;
+  while ((m = strRe.exec(js)) !== null) {
+    let value = m[2]
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, " ")
+      .replace(/\\t/g, " ")
+      .replace(/\\"/g, '"')
+      .replace(/\\'/g, "'")
+      .replace(/\\`/g, "`");
+    if (/^\/[a-z0-9][a-z0-9/_-]*(?:\/[a-z0-9_-]+)?$/i.test(value)) links.add(value);
+    value = value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    if (value.length < 24 || value.length > 600) continue;
+    if (!/[a-zA-Z]/.test(value) || !/[\s.,!?-]/.test(value)) continue;
+    if (/^(className|aria-|https?:|\/assets\/|data:image|function|return |const |let |var )/i.test(value)) continue;
+    chunks.push(value);
+  }
+  return {
+    text: Array.from(new Set(chunks)).slice(0, 350).join("\n"),
+    links: Array.from(links),
+  };
 }
 
 // Lightweight sitemap.xml parser (handles sitemapindex + urlset, including .xml.gz is NOT supported).
