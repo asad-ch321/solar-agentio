@@ -34,7 +34,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertTriangle, CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
-import { CalendarClock, ListChecks, Lock, Plus, Star, X } from "lucide-react";
+import { CalendarClock, FileText, ListChecks, Lock, Plus, Star, X } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -120,6 +121,8 @@ const ChatbotDetail = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [siteUrl, setSiteUrl] = useState("");
+  const [manualText, setManualText] = useState("");
+  const [savingManual, setSavingManual] = useState(false);
   const { progress: crawlProgress, crawl: runCrawl, reset: resetCrawl } = useCrawler();
   const crawling = crawlProgress.status === "running";
   const crawlPercent = useMemo(() => {
@@ -153,6 +156,7 @@ const ChatbotDetail = () => {
       };
       setBot(normalized);
       setSiteUrl(normalized.source_url ?? "");
+      setManualText(normalized.faq_data ?? "");
       const since = new Date();
       since.setDate(since.getDate() - 30);
       const [{ data: leadData }, { data: msgData }, { data: apptData }] = await Promise.all([
@@ -269,7 +273,28 @@ const ChatbotDetail = () => {
     toast.success(`Re-trained on ${result.pagesCrawled.length} page${result.pagesCrawled.length === 1 ? "" : "s"} (${result.length.toLocaleString()} characters).`);
   };
 
-  // Fields enabled by the bot owner — used to drive both the leads table columns
+  const saveManualTraining = async () => {
+    if (!bot) return;
+    const text = manualText.trim();
+    if (text.length < 20) {
+      toast.error("Please enter at least 20 characters of training content.");
+      return;
+    }
+    setSavingManual(true);
+    const { error } = await supabase
+      .from("chatbots")
+      .update({ faq_data: text, crawl_status: "ready" })
+      .eq("id", bot.id);
+    setSavingManual(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setBot({ ...bot, faq_data: text, crawl_status: "ready" });
+    toast.success("Manual training saved.");
+  };
+
+  // Fields enabled by the Agent owner — used to drive both the leads table columns
   // and the CSV export, so users only see what they actually collect.
   const enabledFields = useMemo(
     () => (bot?.lead_fields ?? []).filter((f) => f.enabled),
@@ -521,6 +546,31 @@ const ChatbotDetail = () => {
                   Enter your website URL and click <strong>Re-crawl Website</strong> to update what the Agent knows.
                 </p>
               )}
+            </div>
+            <div className="space-y-3 border-t border-border pt-6">
+              <div>
+                <Label className="text-base inline-flex items-center gap-2">
+                  <FileText className="h-4 w-4" /> Manual training content
+                </Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Paste FAQs, product info, or scripts directly. This is combined with website content to train your Agent.
+                </p>
+              </div>
+              <Textarea
+                rows={8}
+                value={manualText}
+                onChange={(e) => setManualText(e.target.value)}
+                placeholder={"e.g.\nQ: Do you offer free quotes?\nA: Yes — within 48 hours.\n\nServices: …"}
+              />
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">
+                  {manualText.trim().length.toLocaleString()} characters
+                </span>
+                <Button type="button" size="sm" onClick={saveManualTraining} disabled={savingManual}>
+                  {savingManual && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save manual training
+                </Button>
+              </div>
             </div>
             <div className="border-t border-border pt-6">
               <LeadFieldsEditor
@@ -821,7 +871,7 @@ const ChatbotDetail = () => {
             <div>
               <h3 className="font-display text-lg font-semibold">Conversations</h3>
               <p className="text-sm text-muted-foreground">
-                See every chat your bot has had. Add private notes, review feedback from visitors.
+                See every chat your Agent has had. Add private notes, review feedback from visitors.
               </p>
             </div>
             <Conversations chatbotId={bot.id} />

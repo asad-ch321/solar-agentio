@@ -51,7 +51,7 @@ export function QaPairsEditor({
             Q&amp;A pairs
           </Label>
           <p className="text-xs text-muted-foreground mt-1">
-            Add common questions and the exact answers your bot should give.
+            Add common questions and the exact answers your Agent should give.
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={add} disabled={value.length >= max}>
@@ -86,7 +86,7 @@ export function QaPairsEditor({
                 maxLength={300}
               />
               <Textarea
-                placeholder="Exact answer the bot should give"
+                placeholder="Exact answer the Agent should give"
                 value={pair.answer}
                 onChange={(e) => update(i, "answer", e.target.value)}
                 rows={3}

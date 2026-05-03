@@ -21,6 +21,7 @@ import {
   HelpCircle,
   UserCog,
   Building2,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -123,7 +124,9 @@ const NewChatbot = () => {
   const [siteUrl, setSiteUrl] = useState("");
   const { progress, crawl, reset } = useCrawler();
   const crawling = progress.status === "running";
-  const knowledge = progress.text;
+  const [manualText, setManualText] = useState("");
+  const [trainMode, setTrainMode] = useState<"website" | "manual">("website");
+  const knowledge = trainMode === "website" ? progress.text : manualText.trim();
 
   const percent = useMemo(() => {
     if (progress.totalPlanned === 0) return 0;
@@ -155,7 +158,7 @@ const NewChatbot = () => {
     if (step === 0) return name.trim().length >= 2;
     if (step === 1) return !!roleId && (roleId !== "custom" || customRole.trim().length >= 5);
     if (step === 2) return businessName.trim().length >= 1 && welcome.trim().length >= 1;
-    if (step === 3) return knowledge.trim().length > 0;
+    if (step === 3) return knowledge.length > 20;
     return true;
   };
 
@@ -185,8 +188,8 @@ const NewChatbot = () => {
         name: name.trim(),
         welcome_message: welcome.trim(),
         faq_data: knowledge,
-        source_url: progress.sourceUrl ?? siteUrl.trim(),
-        last_crawled_at: new Date().toISOString(),
+        source_url: trainMode === "website" ? (progress.sourceUrl ?? siteUrl.trim()) : null,
+        last_crawled_at: trainMode === "website" ? new Date().toISOString() : null,
         crawl_status: "ready",
         persona: role.persona,
         system_prompt: systemPrompt,
@@ -362,9 +365,44 @@ const NewChatbot = () => {
               <div>
                 <h2 className="font-display text-xl font-semibold">Train your Agent</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Paste your website URL — we'll crawl up to 100 pages.
+                  Crawl your website automatically, or paste your own knowledge text manually.
                 </p>
               </div>
+              <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
+                <button
+                  type="button"
+                  onClick={() => setTrainMode("website")}
+                  className={`rounded-md px-3 py-2 text-sm font-medium transition ${
+                    trainMode === "website" ? "bg-background shadow text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  <Globe className="mr-2 inline h-4 w-4" /> Crawl website
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTrainMode("manual")}
+                  className={`rounded-md px-3 py-2 text-sm font-medium transition ${
+                    trainMode === "manual" ? "bg-background shadow text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  <FileText className="mr-2 inline h-4 w-4" /> Manual text
+                </button>
+              </div>
+              {trainMode === "manual" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="manual-text">Paste FAQs, product info, scripts…</Label>
+                  <Textarea
+                    id="manual-text"
+                    rows={10}
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    placeholder={"e.g.\nQ: Do you offer free quotes?\nA: Yes, we provide free site evaluations within 48 hours.\n\nOur services: …"}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {manualText.trim().length.toLocaleString()} characters · minimum 20 to continue.
+                  </p>
+                </div>
+              ) : (
               <div className="space-y-3">
                 <Label htmlFor="site">
                   <span className="inline-flex items-center gap-2">
@@ -424,6 +462,7 @@ const NewChatbot = () => {
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 

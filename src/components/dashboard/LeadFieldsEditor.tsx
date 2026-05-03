@@ -175,7 +175,7 @@ export const LeadFieldsEditor = ({ fields, onChange }: Props) => {
       <div>
         <h3 className="font-display text-base font-semibold">Lead capture fields</h3>
         <p className="text-xs text-muted-foreground">
-          Choose what to ask visitors before chat begins. Drag to reorder — the bot will
+          Choose what to ask visitors before chat begins. Drag to reorder — the Agent will
           ask for them in this order. Email is required to save the lead.
         </p>
       </div>

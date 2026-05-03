@@ -155,7 +155,7 @@ export function KnowledgeSources({
   };
 
   const handleDelete = async (s: KnowledgeSource) => {
-    if (!confirm(`Delete "${s.file_name}"? The bot will stop using it.`)) return;
+    if (!confirm(`Delete "${s.file_name}"? The Agent will stop using it.`)) return;
     // Find storage path from row
     const { data: row } = await supabase
       .from("knowledge_sources")
@@ -182,7 +182,7 @@ export function KnowledgeSources({
           <div className="flex-1">
             <h3 className="font-display text-lg font-semibold">Knowledge files</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Upload PDFs, DOCX, or TXT files (brochures, spec sheets, FAQs) to train your bot — available on Starter and above.
+              Upload PDFs, DOCX, or TXT files (brochures, spec sheets, FAQs) to train your Agent — available on Starter and above.
             </p>
             <Button asChild className="mt-4" size="sm">
               <Link to="/dashboard/billing">Upgrade plan</Link>
@@ -201,7 +201,7 @@ export function KnowledgeSources({
         <div>
           <h3 className="font-display text-lg font-semibold">Knowledge files</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Upload PDFs, DOCX, TXT, or MD files. Bot reads them to answer visitor questions.
+            Upload PDFs, DOCX, TXT, or MD files. Agent reads them to answer visitor questions.
           </p>
         </div>
         <div className="flex items-center gap-2">

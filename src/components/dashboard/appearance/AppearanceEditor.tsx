@@ -312,8 +312,8 @@ export const AppearanceEditor = ({
             </ProGate>
             <ProGate isPro={isPro} label="Avatar">
               <ImageUpload
-                label="Bot avatar"
-                hint="Shown next to every bot message."
+                label="Agent avatar"
+                hint="Shown next to every Agent message."
                 value={appearance.bot_avatar_url}
                 userId={userId}
                 chatbotId={chatbotId}
@@ -337,7 +337,7 @@ export const AppearanceEditor = ({
             </ProGate>
             <ProGate isPro={isPro}>
               <ColorRow
-                label="Bot message bubble"
+                label="Agent message bubble"
                 value={appearance.bot_bubble_color}
                 onChange={(v) => onChange({ bot_bubble_color: v })}
               />
