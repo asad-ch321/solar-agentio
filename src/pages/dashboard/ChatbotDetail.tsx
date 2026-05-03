@@ -8,6 +8,17 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   Bar,
   BarChart,
   CartesianGrid,
@@ -390,7 +401,7 @@ const ChatbotDetail = () => {
   };
 
   const remove = async () => {
-    if (!bot || !confirm("Delete this Agent? This cannot be undone.")) return;
+    if (!bot) return;
     const { error } = await supabase.from("chatbots").delete().eq("id", bot.id);
     if (error) return toast.error(error.message);
     toast.success("Agent deleted");
@@ -422,9 +433,32 @@ const ChatbotDetail = () => {
               <Switch checked={bot.is_active} onCheckedChange={(v) => setBot({ ...bot, is_active: v })} />
               <span className="text-sm text-muted-foreground">Active</span>
             </div>
-            <Button variant="outline" size="sm" onClick={remove}>
-              <Trash2 className="mr-2 h-4 w-4" /> Delete
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Permanently delete this Agent?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will permanently delete <strong>{bot.name}</strong> along with all its
+                    leads, messages, conversations, appointments, knowledge sources and embed
+                    code. This action <strong>cannot be undone</strong>.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={remove}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Yes, delete permanently
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </div>
 

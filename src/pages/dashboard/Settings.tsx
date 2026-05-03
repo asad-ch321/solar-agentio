@@ -9,6 +9,17 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const Settings = () => {
   const { user, signOut } = useAuth();
@@ -22,6 +33,8 @@ const Settings = () => {
   const [phone, setPhone] = useState("");
   const [location, setLocation] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
 
   useEffect(() => {
     if (user?.email) setEmail(user.email);
@@ -88,20 +101,16 @@ const Settings = () => {
   };
 
   const deleteAccount = async () => {
-    const ok = confirm(
-      "Permanently delete your account, Agents, leads, and messages? This cannot be undone."
-    );
-    if (!ok) return;
     if (!user) return;
-    // Cascade: chatbots are owned by user_id; deleting them removes their leads/messages via FKs.
-    const { error: delBots } = await supabase.from("chatbots").delete().eq("user_id", user.id);
-    if (delBots) {
-      toast.error(delBots.message);
+    setDeletingAccount(true);
+    const { error } = await supabase.functions.invoke("delete-account");
+    if (error) {
+      setDeletingAccount(false);
+      toast.error(error.message || "Failed to delete account");
       return;
     }
-    await supabase.from("profiles").delete().eq("id", user.id);
     await signOut();
-    toast.success("Account data deleted. Sorry to see you go.");
+    toast.success("Account permanently deleted. Sorry to see you go.");
     navigate("/");
   };
 
@@ -236,9 +245,50 @@ const Settings = () => {
           <p className="mt-1 text-sm text-muted-foreground">
             Permanently delete your account and all of your data.
           </p>
-          <Button variant="destructive" className="mt-4" onClick={deleteAccount}>
-            <Trash2 className="mr-2 h-4 w-4" /> Delete account
-          </Button>
+          <AlertDialog onOpenChange={(open) => { if (!open) setDeleteConfirm(""); }}>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" className="mt-4">
+                <Trash2 className="mr-2 h-4 w-4" /> Delete account
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Permanently delete your account?</AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="space-y-3">
+                    <p>
+                      This will permanently delete your account, all your AI Agents,
+                      conversations, leads, appointments, knowledge sources and billing
+                      records. <strong>This action cannot be undone.</strong>
+                    </p>
+                    <p>
+                      Type <strong>DELETE</strong> below to confirm.
+                    </p>
+                    <Input
+                      value={deleteConfirm}
+                      onChange={(e) => setDeleteConfirm(e.target.value)}
+                      placeholder="DELETE"
+                      autoFocus
+                    />
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={deletingAccount}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={deleteConfirm !== "DELETE" || deletingAccount}
+                  onClick={(e) => { e.preventDefault(); deleteAccount(); }}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {deletingAccount ? (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Deleting…</>
+                  ) : (
+                    "Yes, delete permanently"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
     </DashboardLayout>
