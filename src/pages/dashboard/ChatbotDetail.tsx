@@ -294,7 +294,7 @@ const ChatbotDetail = () => {
     toast.success("Manual training saved.");
   };
 
-  // Fields enabled by the bot owner — used to drive both the leads table columns
+  // Fields enabled by the Agent owner — used to drive both the leads table columns
   // and the CSV export, so users only see what they actually collect.
   const enabledFields = useMemo(
     () => (bot?.lead_fields ?? []).filter((f) => f.enabled),
@@ -871,7 +871,7 @@ const ChatbotDetail = () => {
             <div>
               <h3 className="font-display text-lg font-semibold">Conversations</h3>
               <p className="text-sm text-muted-foreground">
-                See every chat your bot has had. Add private notes, review feedback from visitors.
+                See every chat your Agent has had. Add private notes, review feedback from visitors.
               </p>
             </div>
             <Conversations chatbotId={bot.id} />

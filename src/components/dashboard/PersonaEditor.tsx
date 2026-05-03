@@ -28,7 +28,7 @@ export const PERSONA_OPTIONS: { value: string; label: string; desc: string }[] =
   {
     value: "custom",
     label: "Custom (use only owner instructions)",
-    desc: "No preset persona — bot uses only your instructions below",
+    desc: "No preset persona — Agent uses only your instructions below",
   },
 ];
 
@@ -48,10 +48,10 @@ export function PersonaEditor({
       <div className="space-y-2">
         <Label className="flex items-center gap-2">
           <UserCog className="h-4 w-4" />
-          Bot persona
+          Agent persona
         </Label>
         <p className="text-xs text-muted-foreground">
-          Choose a preset that matches your business focus. The bot adapts its tone & priorities.
+          Choose a preset that matches your business focus. The Agent adapts its tone & priorities.
         </p>
         <Select value={persona || "residential_solar"} onValueChange={onPersonaChange}>
           <SelectTrigger>
@@ -78,7 +78,7 @@ export function PersonaEditor({
         <Textarea
           value={systemPrompt}
           onChange={(e) => onPromptChange(e.target.value)}
-          placeholder="Optional extra instructions for your bot…"
+          placeholder="Optional extra instructions for your Agent…"
           rows={4}
           maxLength={2000}
         />
