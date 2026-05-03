@@ -377,6 +377,22 @@ ${knowledge || "(empty)"}
     // Extract suggested follow-ups (if present) and strip from visible answer.
     let suggestions: string[] = [];
     let cleaned = rawAnswer;
+    let citedSources: string[] = [];
+    const srcIdx = cleaned.lastIndexOf(SOURCES_TAG);
+    if (srcIdx !== -1) {
+      const tail = cleaned.slice(srcIdx + SOURCES_TAG.length).trim();
+      cleaned = cleaned.slice(0, srcIdx).trim();
+      try {
+        const parsed = JSON.parse(tail);
+        if (Array.isArray(parsed)) {
+          citedSources = parsed
+            .filter((s) => typeof s === "string")
+            .map((s) => s.trim().slice(0, 120))
+            .filter((s) => s.length > 0 && sourceCatalog.includes(s))
+            .slice(0, 3);
+        }
+      } catch { /* ignore */ }
+    }
     const sIdx = cleaned.lastIndexOf(SUGGESTIONS_TAG);
     if (sIdx !== -1) {
       const tail = cleaned.slice(sIdx + SUGGESTIONS_TAG.length).trim();
@@ -422,6 +438,7 @@ ${knowledge || "(empty)"}
     return json({
       answer,
       suggestions,
+      sources: citedSources,
       message_id: insertedMsg?.id ?? null,
       needs_followup: hasNoAnswerToken,
       credits_used: newUsed,
