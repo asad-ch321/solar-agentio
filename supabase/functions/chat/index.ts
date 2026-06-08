@@ -134,9 +134,20 @@ Deno.serve(async (req) => {
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    // Self-hosting friendly: prefer GEMINI_API_KEY (direct Google AI Studio),
+    // fall back to LOVABLE_API_KEY (Lovable AI Gateway) when running on Lovable Cloud.
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) return json({ error: "LOVABLE_API_KEY is not configured" }, 500);
-    const AI_MODEL = Deno.env.get("AI_MODEL") || "google/gemini-2.5-flash-lite";
+    const useGemini = !!GEMINI_API_KEY;
+    if (!useGemini && !LOVABLE_API_KEY) {
+      return json({ error: "No AI key configured (set GEMINI_API_KEY or LOVABLE_API_KEY)" }, 500);
+    }
+    const AI_MODEL = Deno.env.get("AI_MODEL")
+      || (useGemini ? "gemini-2.5-flash-lite" : "google/gemini-2.5-flash-lite");
+    const AI_URL = useGemini
+      ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      : "https://ai.gateway.lovable.dev/v1/chat/completions";
+    const AI_KEY = useGemini ? GEMINI_API_KEY! : LOVABLE_API_KEY!;
 
     // Service-role client (embed widget is unauthenticated; chatbot is the boundary)
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
@@ -341,11 +352,11 @@ ${knowledge || "(empty)"}
       { role: "user", content: question },
     ];
 
-    // 5. Call Lovable AI Gateway
-    const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    // 5. Call AI provider (Gemini direct or Lovable AI Gateway).
+    const aiRes = await fetch(AI_URL, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        Authorization: `Bearer ${AI_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -360,11 +371,11 @@ ${knowledge || "(empty)"}
       return json({ error: "Rate limit exceeded. Please try again shortly." }, 429);
     }
     if (aiRes.status === 402) {
-      return json({ error: "AI credits exhausted. Please add funds in Lovable workspace." }, 402);
+      return json({ error: "AI credits exhausted." }, 402);
     }
     if (!aiRes.ok) {
       const txt = await aiRes.text();
-      console.error("Lovable AI gateway error", aiRes.status, txt);
+      console.error("AI provider error", aiRes.status, txt);
       return json({ error: "AI service error" }, 500);
     }
 
