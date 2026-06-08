@@ -95,22 +95,29 @@ Deno.serve(async (req) => {
     if (phoneClean) score += 20;
     if (score > 100) score = 100;
 
-    // AI-powered solar lead scoring (0-100) based on qualification signals.
-    // Looks for high-intent buying signals: ownership, bill size, timeline, budget.
+    // AI-powered solar lead scoring (0-100). Works with either GEMINI_API_KEY
+    // (self-hosted) or LOVABLE_API_KEY (Lovable Cloud).
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (LOVABLE_API_KEY && Object.keys(qualClean).length > 0) {
+    const useGemini = !!GEMINI_API_KEY;
+    const AI_KEY = useGemini ? GEMINI_API_KEY! : LOVABLE_API_KEY;
+    const AI_URL = useGemini
+      ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      : "https://ai.gateway.lovable.dev/v1/chat/completions";
+    const AI_MODEL = useGemini ? "gemini-2.5-flash-lite" : "google/gemini-2.5-flash-lite";
+    if (AI_KEY && Object.keys(qualClean).length > 0) {
       try {
         const qaText = Object.entries(qualClean)
           .map(([q, a]) => `Q: ${q}\nA: ${a}`)
           .join("\n\n");
-        const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        const aiRes = await fetch(AI_URL, {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${LOVABLE_API_KEY}`,
+            Authorization: `Bearer ${AI_KEY}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: "google/gemini-2.5-flash-lite",
+            model: AI_MODEL,
             temperature: 0.2,
             max_tokens: 80,
             messages: [
