@@ -41,7 +41,7 @@ const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
 );
 
 export const AgentEmbedGuide = ({ botId }: { botId: string }) => {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://solaragentio.com";
+  const origin = "https://solaragentio.com";
   const snippet = `<script src="${origin}/embed.js" data-bot-id="${botId}" defer></script>`;
 
   return (
