@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Bot, CreditCard, LayoutDashboard, Plus, Settings, Users } from "lucide-react";
+import { Bot, CreditCard, LayoutDashboard, Plus, Settings, Sparkles, Users } from "lucide-react";
 import { useProfile } from "@/hooks/useProfile";
 
 export const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
@@ -41,6 +41,7 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
       <div className="container grid gap-8 py-8 md:grid-cols-[220px_1fr]">
         <aside className="space-y-1">
           {navItem("/dashboard/new", "New Agent", Plus)}
+          {navItem("/dashboard/templates", "Templates", Sparkles)}
           {navItem("/dashboard", "My Agents", LayoutDashboard)}
           {navItem("/dashboard/leads", "Leads", Users)}
           {navItem("/dashboard/billing", "Billing", CreditCard)}
