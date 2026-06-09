@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/select";
 import { AlertTriangle, CheckCircle2, Copy, Download, Globe, Loader2, MessageSquare, RefreshCw, Trash2, Users } from "lucide-react";
 import { CalendarClock, FileText, ListChecks, Lock, Plus, Star, X } from "lucide-react";
+import { Settings as SettingsIcon, MessageCircle, Palette, BookOpen, BarChart3, Code2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Link } from "react-router-dom";
@@ -462,18 +463,30 @@ const ChatbotDetail = () => {
           </div>
         </div>
 
-        <Tabs defaultValue="settings">
-          <TabsList>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
-            <TabsTrigger value="test">Test chat</TabsTrigger>
-            <TabsTrigger value="appearance">Appearance</TabsTrigger>
-            <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
-            <TabsTrigger value="leads">Leads</TabsTrigger>
-            <TabsTrigger value="conversations">Conversations</TabsTrigger>
-            <TabsTrigger value="appointments">Appointments</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="embed">Embed code</TabsTrigger>
+        <Tabs defaultValue="settings" orientation="vertical" className="flex flex-col gap-6 md:grid md:grid-cols-[220px_1fr]">
+          <TabsList className="flex h-auto w-full flex-row flex-wrap justify-start gap-1 rounded-xl border border-border bg-card p-2 md:sticky md:top-20 md:flex-col md:flex-nowrap md:self-start">
+            {[
+              { value: "settings", label: "Settings", Icon: SettingsIcon },
+              { value: "test", label: "Test chat", Icon: MessageCircle },
+              { value: "appearance", label: "Appearance", Icon: Palette },
+              { value: "knowledge", label: "Knowledge", Icon: BookOpen },
+              { value: "leads", label: "Leads", Icon: Users },
+              { value: "conversations", label: "Conversations", Icon: MessageSquare },
+              { value: "appointments", label: "Appointments", Icon: CalendarClock },
+              { value: "analytics", label: "Analytics", Icon: BarChart3 },
+              { value: "embed", label: "Embed code", Icon: Code2 },
+            ].map(({ value, label, Icon }) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="w-auto justify-start gap-2 rounded-lg px-3 py-2 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm md:w-full"
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{label}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
+          <div className="min-w-0">
 
           <TabsContent value="settings" className="mt-6 space-y-6 rounded-xl border border-border bg-card p-6">
             <div className="space-y-2">
