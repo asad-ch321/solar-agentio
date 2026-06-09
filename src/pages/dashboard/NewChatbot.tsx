@@ -257,7 +257,7 @@ const NewChatbot = () => {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-5xl">
         <div className="mb-6">
           <h1 className="font-display text-3xl font-bold">Create your Agent</h1>
           <p className="mt-1 text-muted-foreground">
@@ -265,40 +265,48 @@ const NewChatbot = () => {
           </p>
         </div>
 
-        {/* Stepper */}
-        <div className="mb-8 flex items-center gap-2">
-          {STEPS.map((label, i) => {
-            const done = i < step;
-            const active = i === step;
-            return (
-              <div key={label} className="flex flex-1 items-center gap-2">
-                <div
-                  className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                    done
-                      ? "bg-primary text-primary-foreground"
-                      : active
-                        ? "bg-primary/15 text-primary ring-2 ring-primary"
-                        : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
-                </div>
-                <span
-                  className={`hidden text-xs sm:inline ${
-                    active ? "font-semibold text-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  {label}
-                </span>
-                {i < STEPS.length - 1 && (
-                  <div className={`h-px flex-1 ${done ? "bg-primary" : "bg-border"}`} />
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <div className="flex flex-col gap-6 md:grid md:grid-cols-[220px_1fr]">
+          {/* Vertical Stepper */}
+          <aside className="md:sticky md:top-6 md:self-start">
+            <ol className="flex md:flex-col gap-1 overflow-x-auto rounded-xl border border-border bg-card p-2">
+              {STEPS.map((label, i) => {
+                const done = i < step;
+                const active = i === step;
+                const clickable = i <= step;
+                return (
+                  <li key={label} className="flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => clickable && setStep(i)}
+                      disabled={!clickable}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                        active
+                          ? "bg-primary text-primary-foreground"
+                          : done
+                            ? "text-foreground hover:bg-muted"
+                            : "text-muted-foreground"
+                      } ${clickable ? "cursor-pointer" : "cursor-not-allowed"}`}
+                    >
+                      <span
+                        className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                          active
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : done
+                              ? "bg-primary/15 text-primary"
+                              : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : i + 1}
+                      </span>
+                      <span className="font-medium">{label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </aside>
 
-        <div className="rounded-xl border border-border bg-card p-6 md:p-8">
+          <div className="min-w-0 rounded-xl border border-border bg-card p-6 md:p-8">
           {/* STEP 0: Name */}
           {step === 0 && (
             <div className="space-y-5">
@@ -580,6 +588,7 @@ const NewChatbot = () => {
                 Create Agent
               </Button>
             )}
+          </div>
           </div>
         </div>
       </div>
