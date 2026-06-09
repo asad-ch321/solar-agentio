@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Loader2, Sun, Sparkles, CheckCircle2 } from "lucide-react";
+import { Loader2, Sun, Sparkles, CheckCircle2, Calculator, Wrench, BatteryCharging, CalendarCheck, Building2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
