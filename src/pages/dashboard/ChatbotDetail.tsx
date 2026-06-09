@@ -1157,6 +1157,7 @@ const ChatbotDetail = () => {
               The chat widget will appear in the bottom-right corner of your site, branded with your Agent's name and welcome message.
             </p>
           </TabsContent>
+          </div>
         </Tabs>
       </div>
     </DashboardLayout>
