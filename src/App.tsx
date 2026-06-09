@@ -13,6 +13,7 @@ import ChatbotDetail from "./pages/dashboard/ChatbotDetail.tsx";
 import Leads from "./pages/dashboard/Leads.tsx";
 import Settings from "./pages/dashboard/Settings.tsx";
 import Billing from "./pages/dashboard/Billing.tsx";
+import Templates from "./pages/dashboard/Templates.tsx";
 import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
 import Contact from "./pages/Contact.tsx";
@@ -39,6 +40,7 @@ const App = () => (
             <Route path="/welcome" element={<ProtectedRoute requireOnboarding={false}><Welcome /></ProtectedRoute>} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/dashboard/new" element={<ProtectedRoute><NewChatbot /></ProtectedRoute>} />
+            <Route path="/dashboard/templates" element={<ProtectedRoute><Templates /></ProtectedRoute>} />
             <Route path="/dashboard/chatbot/:id" element={<ProtectedRoute><ChatbotDetail /></ProtectedRoute>} />
             <Route path="/dashboard/leads" element={<ProtectedRoute><Leads /></ProtectedRoute>} />
             <Route path="/dashboard/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
