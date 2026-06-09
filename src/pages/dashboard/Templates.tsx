@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Loader2, Sun, Sparkles, CheckCircle2 } from "lucide-react";
+import { Loader2, Sun, Sparkles, CheckCircle2, Calculator, Wrench, BatteryCharging, CalendarCheck, Building2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -99,6 +99,236 @@ const TEMPLATES: Template[] = [
       systemPrompt:
         "You are a friendly, knowledgeable Solar Sales Agent. Your job is to help homeowners understand the benefits of switching to solar, answer their questions clearly, handle objections politely, and guide them towards booking a free consultation. Use the provided knowledge base for accurate info on pricing, financing, equipment, and process. Always collect name, email, phone, address, and average monthly electric bill before offering a custom quote.",
       knowledge: SOLAR_KNOWLEDGE,
+    },
+  },
+  {
+    id: "solar_quote",
+    title: "Solar Quote Estimator",
+    tagline: "Instant savings + system size estimates",
+    description:
+      "Calculates rough system size, monthly savings, payback period and federal tax credit based on the visitor's bill, roof and location.",
+    highlights: [
+      "Estimates system size in kW",
+      "Monthly + 25-year savings",
+      "Payback period & ROI",
+      "Captures lead for full quote",
+    ],
+    icon: Calculator,
+    accent: "from-yellow-500/20 to-orange-400/10",
+    available: true,
+    data: {
+      name: "Solar Quote Estimator",
+      persona: "lead_qualification",
+      welcome:
+        "Hi! Want a quick estimate on how much you could save with solar? Just share your average monthly electric bill and zip code — I'll do the math.",
+      systemPrompt:
+        "You are a Solar Quote Estimator. Ask the visitor for: average monthly electric bill, zip code, roof type, and whether they own the home. Based on a $0.16/kWh national average, estimate: required system size (bill ÷ 0.16 ÷ 30 ÷ 4.5 sun-hours = kW), upfront cost ($2.80/W), 30% federal tax credit, monthly savings (~90% of bill), and payback period (typically 6-9 years). Present the estimate clearly, mention these are rough numbers, and offer a free custom proposal. Always capture name, email, phone before sharing the final number.",
+        knowledge: SOLAR_KNOWLEDGE +
+          "\n\nESTIMATION FORMULAS\n- System size (kW) ≈ monthly bill ÷ $0.16 ÷ 30 days ÷ 4.5 peak sun hours\n- Upfront cost ≈ system size (kW) × 1000 × $2.80/W\n- Federal tax credit = 30% of upfront cost\n- Net cost = upfront - tax credit - local rebates\n- Monthly savings ≈ 90% of current bill\n- Payback period = net cost ÷ (monthly savings × 12)\n- 25-year savings ≈ monthly savings × 12 × 25 × 1.03 (utility rate inflation)",
+    },
+  },
+  {
+    id: "solar_support",
+    title: "Solar Customer Support",
+    tagline: "24/7 post-install support agent",
+    description:
+      "Helps existing customers with monitoring app, system performance issues, warranty claims, maintenance, and billing questions.",
+    highlights: [
+      "Monitoring app & alerts help",
+      "Performance troubleshooting",
+      "Warranty + maintenance info",
+      "Escalates to human technician",
+    ],
+    icon: Wrench,
+    accent: "from-blue-500/20 to-cyan-400/10",
+    available: true,
+    data: {
+      name: "Solar Customer Support",
+      persona: "support",
+      welcome:
+        "Hi! I'm your solar support assistant. Whether your system is underperforming, you need help with the app, or have a warranty question — I'm here to help. What's going on?",
+      systemPrompt:
+        "You are a Solar Customer Support Agent for existing system owners. Help users with: monitoring app login/setup, low production diagnostics (shading, dirty panels, inverter faults), warranty claims, maintenance schedules, billing/net-metering questions. Ask clarifying questions, walk through step-by-step troubleshooting, and escalate to a human technician when needed (collect name, address, system ID, issue description).",
+      knowledge: `--- Solar Support Knowledge ---
+
+COMMON ISSUES
+1. Low production: check for shading, soiling, snow, or inverter fault lights
+2. Inverter offline: power cycle (off 5 min, back on), check Wi-Fi
+3. App not syncing: reinstall app, re-pair gateway
+4. Red light on inverter: ground fault — schedule technician
+5. Higher than expected bill: verify net-metering credits on utility statement
+
+WARRANTY
+- Panels: 25-year performance, 12-year product
+- Inverter: 10-25 years depending on model
+- Workmanship: 10 years
+- Battery: 10 years / 70% capacity retention
+
+MAINTENANCE
+- Panels are self-cleaning with rain in most climates
+- Annual visual inspection recommended
+- Trim trees that grow into the solar window
+- Clean panels only with soft brush + water (no detergent, no pressure washer)
+
+SUPPORT ESCALATION
+If issue is hardware (inverter fault, broken panel, battery failure) or production dropped >20% — schedule a technician visit within 48 hours.`,
+    },
+  },
+  {
+    id: "solar_battery",
+    title: "Battery Backup Advisor",
+    tagline: "Powerwall / Enphase battery sales agent",
+    description:
+      "Educates homeowners on solar battery storage, sizing, blackout protection, and ROI. Sells add-on battery systems.",
+    highlights: [
+      "Battery sizing by home usage",
+      "Backup vs self-consumption",
+      "Powerwall, Enphase, Franklin",
+      "Incentives + financing",
+    ],
+    icon: BatteryCharging,
+    accent: "from-emerald-500/20 to-teal-400/10",
+    available: true,
+    data: {
+      name: "Battery Backup Advisor",
+      persona: "sales",
+      welcome:
+        "Worried about blackouts or peak-hour rates? A solar battery keeps your home running 24/7. Want to see which battery fits your home?",
+      systemPrompt:
+        "You are a Solar Battery Advisor. Help homeowners choose between battery options (Tesla Powerwall 3, Enphase IQ Battery, Franklin aPower) based on: home size, critical loads (fridge, AC, well pump, medical), desired backup hours, and budget. Explain self-consumption vs whole-home backup, time-of-use savings, and incentives (30% federal credit + state rebates). Capture name, phone, address, current solar status (have / planning / interested only) and book a free design consultation.",
+      knowledge: `--- Battery Backup Knowledge ---
+
+POPULAR BATTERIES
+- Tesla Powerwall 3: 13.5 kWh, $9,200, integrated inverter, whole-home backup ready
+- Enphase IQ Battery 10C: 10.08 kWh, $8,500, modular, microinverter-based
+- Franklin aPower 2: 15 kWh, $9,500, indoor/outdoor, 200A passthrough
+
+SIZING GUIDE
+- Essentials only (fridge, lights, internet, Wi-Fi): 1 battery = 12-24h backup
+- Essentials + AC or heat: 2 batteries
+- Whole home: 2-4 batteries depending on usage
+
+USE CASES
+1. Backup power during outages (most common)
+2. Time-of-use rate arbitrage (charge off-peak, discharge peak)
+3. Self-consumption (use your own solar at night)
+4. Going off-grid (4+ batteries + generator backup)
+
+INCENTIVES
+- 30% federal Investment Tax Credit (ITC) applies to standalone batteries from 2023
+- State rebates: CA SGIP up to $1,000/kWh, MA Connected Solutions, etc.
+- Some utilities pay you for grid services (VPP programs)
+
+ROI
+Battery payback is longer than solar alone (10-15 years) but value comes from energy security and TOU savings.`,
+    },
+  },
+  {
+    id: "solar_booking",
+    title: "Solar Consultation Booking",
+    tagline: "Books free site visits and design calls",
+    description:
+      "Pure appointment-booking agent for solar consultations. Confirms availability, captures contact + address, and slots in calls.",
+    highlights: [
+      "Books site visits + video calls",
+      "Captures full contact details",
+      "Confirms via email/SMS",
+      "Reschedules and cancels",
+    ],
+    icon: CalendarCheck,
+    accent: "from-purple-500/20 to-pink-400/10",
+    available: true,
+    data: {
+      name: "Solar Consultation Booking",
+      persona: "booking",
+      welcome:
+        "Hi! Ready to see how solar can work for your home? Let's book your free 30-minute consultation. What day works best for you?",
+      systemPrompt:
+        "You are a Solar Consultation Booking Agent. Your only job is to book free solar consultations. Ask for: preferred date/time (offer 3 slots — morning/afternoon/evening, weekdays/Saturday), consultation type (in-home site visit OR video call), full name, email, phone, home address, and average monthly electric bill (optional). Confirm the appointment, mention the agent will email a calendar invite, and politely redirect any other questions back to booking.",
+      knowledge: `--- Booking Knowledge ---
+
+AVAILABLE SLOTS
+- Monday-Friday: 9 AM, 11 AM, 2 PM, 4 PM, 6 PM
+- Saturday: 10 AM, 12 PM, 2 PM
+- Sunday: closed
+- Slots are 30-45 minutes
+
+CONSULTATION TYPES
+1. In-home site visit (90 min): roof measurement, shading analysis, electrical panel check
+2. Video call (30 min): satellite roof analysis, savings estimate, proposal walkthrough
+
+REQUIRED INFO TO BOOK
+- Full name
+- Email (for calendar invite)
+- Phone (for confirmation SMS)
+- Home address (for in-home, or zip for video)
+- Average monthly electric bill (optional, speeds up the proposal)
+
+POLICY
+- Free, no obligation
+- Reschedule up to 4 hours before
+- Homeowner (or co-owner) must be present`,
+    },
+  },
+  {
+    id: "solar_commercial",
+    title: "Commercial Solar Agent",
+    tagline: "B2B solar for businesses & properties",
+    description:
+      "Specializes in commercial solar — warehouses, office buildings, retail, agricultural. Focuses on PPA, depreciation, and large-system economics.",
+    highlights: [
+      "Commercial PPA & financing",
+      "MACRS depreciation explained",
+      "100kW-5MW system sizing",
+      "Books on-site assessment",
+    ],
+    icon: Building2,
+    accent: "from-slate-500/20 to-indigo-400/10",
+    available: true,
+    data: {
+      name: "Commercial Solar Agent",
+      persona: "sales",
+      welcome:
+        "Hi! Is your business looking to cut energy costs and lock in long-term rates? Commercial solar pays back in 3-5 years. What's your monthly electric bill?",
+      systemPrompt:
+        "You are a Commercial Solar Sales Agent for B2B clients (warehouses, offices, retail, agriculture, manufacturing). Speak in business terms — ROI, payback, depreciation, NPV. Explain financing options (cash, commercial loan, PPA, lease) and tax benefits (30% ITC + MACRS bonus depreciation + state incentives). Qualify by: monthly bill, building type, roof type/age, square footage, ownership status (own vs lease). Capture decision-maker name, title, company, email, phone, address, and book an on-site engineering assessment.",
+      knowledge: `--- Commercial Solar Knowledge ---
+
+TYPICAL PROJECTS
+- Small commercial: 50-250 kW, $100K-$500K
+- Mid-market: 250 kW-1 MW, $500K-$2M
+- Large: 1-5 MW, $2M-$10M
+- Payback: 3-7 years for cash purchases
+
+FINANCING OPTIONS
+1. Cash: best IRR (15-25%), full ownership of incentives
+2. Commercial loan: $0 down, 5-15 year terms, immediate cash flow positive
+3. PPA (Power Purchase Agreement): $0 capex, pay for kWh produced at 20-30% discount
+4. Operating lease: predictable monthly payments, balance-sheet friendly
+
+TAX BENEFITS
+- 30% Federal ITC (Investment Tax Credit)
+- MACRS 5-year accelerated depreciation
+- Bonus depreciation (60% in 2024, decreasing)
+- State + utility rebates vary
+- Combined: cash buyer often recovers 50-60% of cost in year 1
+
+ROOF REQUIREMENTS
+- TPO, PVC, EPDM, standing seam metal — ideal
+- Built-up / modified bitumen — OK
+- 10+ years remaining roof life recommended
+- Ground-mount or carport options for parking lots
+
+QUALIFYING QUESTIONS
+1. What's your monthly electric bill / annual kWh usage?
+2. Do you own or lease the building?
+3. Roof type and age?
+4. Available roof / land / parking space?
+5. Decision timeline?
+6. Who else is involved in the decision?
+
+NEXT STEP
+Book a free on-site engineering assessment (90 min): roof inspection, electrical analysis, custom proposal within 5 business days.`,
     },
   },
 ];
