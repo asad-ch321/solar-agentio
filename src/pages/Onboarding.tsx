@@ -18,16 +18,6 @@ import {
 } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 
-const BUSINESS_TYPES = [
-  "E-commerce",
-  "Restaurant",
-  "Healthcare",
-  "Education",
-  "Real Estate",
-  "Agency",
-  "Other",
-];
-
 const HEARD_FROM = ["Google", "Facebook", "Friend", "LinkedIn", "Other"];
 
 const TEAM_SIZES = ["1-5", "6-20", "21-50", "50+"];
@@ -70,7 +60,6 @@ const Onboarding = () => {
 
   // Step 2
   const [businessName, setBusinessName] = useState("");
-  const [businessType, setBusinessType] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [teamSize, setTeamSize] = useState("");
 
@@ -93,7 +82,6 @@ const Onboarding = () => {
 
   const validateStep2 = () => {
     if (!businessName.trim()) return "Business name is required";
-    if (!businessType) return "Please select a business type";
     if (!teamSize) return "Please select your team size";
     return null;
   };
@@ -125,7 +113,6 @@ const Onboarding = () => {
       country,
       heard_from: heardFrom,
       business_name: businessName.trim(),
-      business_type: businessType,
       team_size: teamSize,
       onboarded_at: completedAt,
       onboarding_completed: true,
@@ -280,22 +267,6 @@ const Onboarding = () => {
                     maxLength={100}
                     required
                   />
-                </div>
-
-                <div className="grid gap-2">
-                  <Label>Business industry / Type *</Label>
-                  <Select value={businessType} onValueChange={setBusinessType}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select an industry" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {BUSINESS_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {t}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
 
                 <div className="grid gap-2">
