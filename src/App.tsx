@@ -6,6 +6,7 @@ import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Auth from "./pages/Auth.tsx";
 import Onboarding from "./pages/Onboarding.tsx";
+import Welcome from "./pages/Welcome.tsx";
 import Dashboard from "./pages/dashboard/Dashboard.tsx";
 import NewChatbot from "./pages/dashboard/NewChatbot.tsx";
 import ChatbotDetail from "./pages/dashboard/ChatbotDetail.tsx";
@@ -35,6 +36,7 @@ const App = () => (
             <Route path="/contact" element={<Contact />} />
             <Route path="/refund" element={<Refund />} />
             <Route path="/onboarding" element={<ProtectedRoute requireOnboarding={false}><Onboarding /></ProtectedRoute>} />
+            <Route path="/welcome" element={<ProtectedRoute requireOnboarding={false}><Welcome /></ProtectedRoute>} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/dashboard/new" element={<ProtectedRoute><NewChatbot /></ProtectedRoute>} />
             <Route path="/dashboard/chatbot/:id" element={<ProtectedRoute><ChatbotDetail /></ProtectedRoute>} />
