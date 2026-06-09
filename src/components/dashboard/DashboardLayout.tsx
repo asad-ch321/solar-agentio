@@ -1,10 +1,15 @@
 import { Link, useLocation } from "react-router-dom";
-import { Bot, CreditCard, LayoutDashboard, Plus, Settings, Sparkles, Users } from "lucide-react";
+import { Bot, CreditCard, LayoutDashboard, Plus, Settings, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { useProfile } from "@/hooks/useProfile";
+import { useAuth } from "@/contexts/AuthContext";
+
+const ADMIN_EMAIL = "asad1230.co@gmail.com";
 
 export const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
   const { profile } = useProfile();
+  const { user } = useAuth();
   const location = useLocation();
+  const isAdmin = user?.email?.toLowerCase() === ADMIN_EMAIL;
 
   const navItem = (to: string, label: string, Icon: typeof LayoutDashboard) => {
     const active = location.pathname === to;
@@ -46,6 +51,12 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
           {navItem("/dashboard/leads", "Leads", Users)}
           {navItem("/dashboard/billing", "Billing", CreditCard)}
           {navItem("/dashboard/settings", "Settings", Settings)}
+          {isAdmin && (
+            <>
+              <div className="my-3 border-t border-border" />
+              {navItem("/dashboard/admin", "Admin Panel", ShieldCheck)}
+            </>
+          )}
         </aside>
         <main>{children}</main>
       </div>
