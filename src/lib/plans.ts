@@ -21,7 +21,7 @@ export const PLANS: PlanConfig[] = [
   {
     id: "free",
     name: "Free",
-    desc: "Try SolarChatbot AI free.",
+    desc: "Try Solar Agentio free.",
     monthlyPrice: 0,
     annualPrice: 0,
     annualTotal: 0,
@@ -32,7 +32,7 @@ export const PLANS: PlanConfig[] = [
       "50 messages / month",
       "Full embed allowed",
       "Lead capture included",
-      "SolarChatbot AI branding (cannot remove)",
+      "Solar Agentio branding (cannot remove)",
     ],
   },
   {

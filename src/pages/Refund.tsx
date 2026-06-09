@@ -17,7 +17,7 @@ const Refund = () => (
 
       <Section title="1. Overview">
         <p>
-          At SolarChatbot AI we want you to be fully satisfied with your subscription. If
+          At Solar Agentio we want you to be fully satisfied with your subscription. If
           something isn't working out, you may request a refund under the terms below.
         </p>
       </Section>
@@ -33,13 +33,13 @@ const Refund = () => (
       <Section title="3. How to request a refund">
         <p>
           Refunds are handled by our payment provider, Paddle, who is the Merchant of
-          Record for all SolarChatbot AI orders. To request a refund, visit{" "}
+          Record for all Solar Agentio orders. To request a refund, visit{" "}
           <a className="text-primary underline" href="https://paddle.net" target="_blank" rel="noreferrer">
             paddle.net
           </a>{" "}
           and look up your order, or email{" "}
-          <a className="text-primary underline" href="mailto:support@solarchatbotai.com">
-            support@solarchatbotai.com
+          <a className="text-primary underline" href="mailto:support@solaragentio.com">
+            support@solaragentio.com
           </a>{" "}
           from the email address associated with your account, with the subject line
           "Refund Request" and a brief reason. Our team will review and respond within
@@ -66,8 +66,8 @@ const Refund = () => (
       <Section title="6. Contact">
         <p>
           For any refund or billing questions, reach us at{" "}
-          <a className="text-primary underline" href="mailto:support@solarchatbotai.com">
-            support@solarchatbotai.com
+          <a className="text-primary underline" href="mailto:support@solaragentio.com">
+            support@solaragentio.com
           </a>
           .
         </p>

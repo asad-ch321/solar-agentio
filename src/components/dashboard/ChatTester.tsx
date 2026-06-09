@@ -389,7 +389,7 @@ export const ChatTester = ({
       </form>
       {showBranding && (
         <div className="border-t border-border bg-background py-1.5 text-center text-[10px] text-muted-foreground">
-          Powered by <span className="font-semibold">SolarChatbot AI</span>
+          Powered by <span className="font-semibold">Solar Agentio</span>
         </div>
       )}
     </div>

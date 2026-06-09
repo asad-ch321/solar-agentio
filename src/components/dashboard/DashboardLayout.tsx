@@ -29,7 +29,7 @@ export const DashboardLayout = ({ children }: { children: React.ReactNode }) => 
             <div className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-hero">
               <Bot className="h-4 w-4 text-primary-foreground" />
             </div>
-            <span className="font-display font-bold">SolarChatbot AI</span>
+            <span className="font-display font-bold">Solar Agentio</span>
           </Link>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground md:inline">

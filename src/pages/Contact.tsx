@@ -17,8 +17,8 @@ const Contact = () => (
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Email</p>
-            <a href="mailto:hello@solarchatbot.ai" className="font-display text-lg font-semibold hover:text-primary">
-              hello@solarchatbot.ai
+            <a href="mailto:hello@solaragentio.com" className="font-display text-lg font-semibold hover:text-primary">
+              hello@solaragentio.com
             </a>
           </div>
         </div>
