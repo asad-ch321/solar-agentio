@@ -18,16 +18,6 @@ import {
 } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 
-const BUSINESS_TYPES = [
-  "E-commerce",
-  "Restaurant",
-  "Healthcare",
-  "Education",
-  "Real Estate",
-  "Agency",
-  "Other",
-];
-
 const HEARD_FROM = ["Google", "Facebook", "Friend", "LinkedIn", "Other"];
 
 const TEAM_SIZES = ["1-5", "6-20", "21-50", "50+"];
@@ -70,7 +60,6 @@ const Onboarding = () => {
 
   // Step 2
   const [businessName, setBusinessName] = useState("");
-  const [businessType, setBusinessType] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [teamSize, setTeamSize] = useState("");
 
