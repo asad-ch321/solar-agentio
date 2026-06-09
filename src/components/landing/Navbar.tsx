@@ -21,7 +21,6 @@ export const Navbar = () => {
         <nav className="hidden items-center gap-8 md:flex">
           <a href="#features" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Features</a>
           <a href="#how" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
-          <a href="#embed" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Embed guide</a>
           <a href="#pricing" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Pricing</a>
         </nav>
         <div className="flex items-center gap-2">
