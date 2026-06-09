@@ -14,6 +14,7 @@ import Leads from "./pages/dashboard/Leads.tsx";
 import Settings from "./pages/dashboard/Settings.tsx";
 import Billing from "./pages/dashboard/Billing.tsx";
 import Templates from "./pages/dashboard/Templates.tsx";
+import Admin from "./pages/dashboard/Admin.tsx";
 import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
 import Contact from "./pages/Contact.tsx";
@@ -45,6 +46,7 @@ const App = () => (
             <Route path="/dashboard/leads" element={<ProtectedRoute><Leads /></ProtectedRoute>} />
             <Route path="/dashboard/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
             <Route path="/dashboard/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/dashboard/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
