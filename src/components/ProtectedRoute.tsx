@@ -40,13 +40,23 @@ export const ProtectedRoute = ({
 
   if (!user) return <Navigate to="/auth" replace />;
 
-  // If user already completed onboarding, never render the onboarding page
-  if (!requireOnboarding && onboardingCompleted && location.pathname === "/onboarding") {
+  // If user already completed onboarding, skip welcome/onboarding pages
+  if (
+    !requireOnboarding &&
+    onboardingCompleted &&
+    (location.pathname === "/onboarding" || location.pathname === "/welcome")
+  ) {
     return <Navigate to="/dashboard" replace />;
   }
 
-  if (requireOnboarding && !onboardingCompleted && profile && location.pathname !== "/onboarding") {
-    return <Navigate to="/onboarding" replace />;
+  if (
+    requireOnboarding &&
+    !onboardingCompleted &&
+    profile &&
+    location.pathname !== "/onboarding" &&
+    location.pathname !== "/welcome"
+  ) {
+    return <Navigate to="/welcome" replace />;
   }
 
   return <>{children}</>;
