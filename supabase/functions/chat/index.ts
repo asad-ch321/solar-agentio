@@ -252,14 +252,6 @@ Deno.serve(async (req) => {
 
     const websiteKnowledge = (bot.faq_data || "").trim();
 
-    // Build a labeled source catalog so the AI can cite the exact source(s) it used.
-    const sourceCatalog: string[] = [];
-    if (qaBlock) sourceCatalog.push("Owner Q&A");
-    if (websiteKnowledge) sourceCatalog.push("Website");
-    (sources || []).forEach((s: any) => {
-      if ((s.extracted_text || "").trim()) sourceCatalog.push(s.file_name);
-    });
-
     // Owner-curated Q&A pairs — bot should match these answers as closely as possible.
     const qaPairsRaw = Array.isArray((bot as any).qa_pairs) ? (bot as any).qa_pairs : [];
     const qaBlock = qaPairsRaw
@@ -271,6 +263,14 @@ Deno.serve(async (req) => {
       })
       .filter((s: string) => s.length > 0)
       .join("\n\n");
+
+    // Build a labeled source catalog so the AI can cite the exact source(s) it used.
+    const sourceCatalog: string[] = [];
+    if (qaBlock) sourceCatalog.push("Owner Q&A");
+    if (websiteKnowledge) sourceCatalog.push("Website");
+    (sources || []).forEach((s: any) => {
+      if ((s.extracted_text || "").trim()) sourceCatalog.push(s.file_name);
+    });
 
     const qaSection = qaBlock
       ? `OWNER-CURATED Q&A (PRIORITIZE THESE EXACT ANSWERS WHEN A QUESTION CLOSELY MATCHES):\n${qaBlock}\n\n`
