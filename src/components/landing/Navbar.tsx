@@ -11,12 +11,12 @@ export const Navbar = () => {
         <Link to="/" className="flex items-center gap-2">
           <img
             src={logo}
-            alt="SolarChatbot AI logo"
+            alt="Solar Agentio logo"
             width={40}
             height={40}
             className="h-10 w-10 object-contain"
           />
-          <span className="font-display text-xl font-bold tracking-tight">SolarChatbot AI</span>
+          <span className="font-display text-xl font-bold tracking-tight">Solar Agentio</span>
         </Link>
         <nav className="hidden items-center gap-8 md:flex">
           <a href="#features" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Features</a>

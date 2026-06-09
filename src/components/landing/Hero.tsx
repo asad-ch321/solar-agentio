@@ -20,7 +20,7 @@ export const Hero = () => {
             <span className="bg-gradient-hero bg-clip-text text-transparent">24/7 Lead Machine</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground md:text-xl">
-            SolarChatbot AI crawls your solar business website and deploys an AI chatbot that answers pricing questions, qualifies leads, and books free consultations — automatically.
+            Solar Agentio crawls your solar business website and deploys an AI chatbot that answers pricing questions, qualifies leads, and books free consultations — automatically.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Button size="lg" asChild className="shadow-elegant">

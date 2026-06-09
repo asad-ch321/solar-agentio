@@ -132,7 +132,7 @@ export const LivePreview = ({ appearance, isPro, botName, welcome }: Props) => {
               borderTop: `1px solid ${footerBorder}`,
             }}
           >
-            Powered by <span className="font-semibold">SolarChatbot AI</span>
+            Powered by <span className="font-semibold">Solar Agentio</span>
           </div>
         )}
       </div>

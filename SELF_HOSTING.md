@@ -1,6 +1,6 @@
-# Self-hosting SolarChatbot AI
+# Self-hosting Solar Agentio
 
-This guide walks you through running SolarChatbot AI on your own infrastructure
+This guide walks you through running Solar Agentio on your own infrastructure
 after exporting the project from Lovable to GitHub.
 
 ## 1. Prerequisites

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Check, Copy, Code2, Globe, ShoppingBag, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-const SNIPPET = `<script src="https://solarchatbotai.com/embed.js" data-bot-id="YOUR_BOT_ID" defer></script>`;
+const SNIPPET = `<script src="https://solaragentio.com/embed.js" data-bot-id="YOUR_BOT_ID" defer></script>`;
 
 const CodeBlock = ({ code }: { code: string }) => {
   const [copied, setCopied] = useState(false);
@@ -21,7 +21,7 @@ const CodeBlock = ({ code }: { code: string }) => {
           <span className="text-muted-foreground">&lt;</span>
           <span className="text-primary">script</span>
           <span className="text-muted-foreground"> src=</span>
-          <span className="text-accent-foreground">"https://solarchatbotai.com/embed.js"</span>
+          <span className="text-accent-foreground">"https://solaragentio.com/embed.js"</span>
           <span className="text-muted-foreground"> data-bot-id=</span>
           <span className="text-accent-foreground">"YOUR_BOT_ID"</span>
           <span className="text-muted-foreground"> defer&gt;&lt;/</span>
