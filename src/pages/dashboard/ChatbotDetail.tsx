@@ -62,6 +62,7 @@ import { KnowledgeSources } from "@/components/dashboard/KnowledgeSources";
 import { QaPairsEditor, QaPair, normalizeQaPairs } from "@/components/dashboard/QaPairsEditor";
 import { PersonaEditor } from "@/components/dashboard/PersonaEditor";
 import { Conversations } from "@/components/dashboard/Conversations";
+import { AgentEmbedGuide } from "@/components/dashboard/AgentEmbedGuide";
 import {
   Appearance,
   DEFAULT_APPEARANCE,
@@ -1132,30 +1133,8 @@ const ChatbotDetail = () => {
             </div>
           </TabsContent>
 
-          <TabsContent value="embed" className="mt-6 space-y-4 rounded-xl border border-border bg-card p-6">
-            <div>
-              <h3 className="font-display text-lg font-semibold">Embed on your website</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Paste this snippet just before the closing <code className="rounded bg-muted px-1 py-0.5 text-xs">&lt;/body&gt;</code> tag.
-              </p>
-            </div>
-            <div className="relative rounded-lg bg-foreground p-4 font-mono text-sm text-background">
-              <code className="break-all">{embed}</code>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="absolute right-2 top-2"
-                onClick={() => {
-                  navigator.clipboard.writeText(embed);
-                  toast.success("Copied to clipboard");
-                }}
-              >
-                <Copy className="mr-2 h-3 w-3" /> Copy
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              The chat widget will appear in the bottom-right corner of your site, branded with your Agent's name and welcome message.
-            </p>
+          <TabsContent value="embed" className="mt-6">
+            <AgentEmbedGuide botId={bot.id} />
           </TabsContent>
           </div>
         </Tabs>
