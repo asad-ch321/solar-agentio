@@ -97,15 +97,26 @@ Deno.serve(async (req) => {
 
     // AI-powered solar lead scoring (0-100). Works with either GEMINI_API_KEY
     // (self-hosted) or LOVABLE_API_KEY (Lovable Cloud).
+    const AI_GATEWAY_API_KEY = Deno.env.get("AI_GATEWAY_API_KEY");
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    const useGemini = !!GEMINI_API_KEY;
-    const AI_KEY = useGemini ? GEMINI_API_KEY! : LOVABLE_API_KEY;
-    const AI_URL = useGemini
-      ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-      : "https://ai.gateway.lovable.dev/v1/chat/completions";
-    const AI_MODEL = useGemini ? "gemini-2.5-flash-lite" : "google/gemini-2.5-flash-lite";
-    if (AI_KEY && Object.keys(qualClean).length > 0) {
+    let AI_URL: string | undefined;
+    let AI_KEY: string | undefined;
+    let AI_MODEL = "google/gemini-2.5-flash-lite";
+    if (AI_GATEWAY_API_KEY) {
+      AI_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
+      AI_KEY = AI_GATEWAY_API_KEY;
+      AI_MODEL = Deno.env.get("AI_MODEL") || "deepseek/deepseek-v4-flash";
+    } else if (GEMINI_API_KEY) {
+      AI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+      AI_KEY = GEMINI_API_KEY;
+      AI_MODEL = Deno.env.get("AI_MODEL") || "gemini-2.5-flash-lite";
+    } else if (LOVABLE_API_KEY) {
+      AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
+      AI_KEY = LOVABLE_API_KEY;
+      AI_MODEL = Deno.env.get("AI_MODEL") || "google/gemini-2.5-flash-lite";
+    }
+    if (AI_KEY && AI_URL && Object.keys(qualClean).length > 0) {
       try {
         const qaText = Object.entries(qualClean)
           .map(([q, a]) => `Q: ${q}\nA: ${a}`)

@@ -134,20 +134,31 @@ Deno.serve(async (req) => {
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    // Self-hosting friendly: prefer GEMINI_API_KEY (direct Google AI Studio),
-    // fall back to LOVABLE_API_KEY (Lovable AI Gateway) when running on Lovable Cloud.
+    // AI provider, in order of preference:
+    //  1. Vercel AI Gateway (AI_GATEWAY_API_KEY) — DeepSeek by default. OpenAI-compatible.
+    //  2. GEMINI_API_KEY (direct Google AI Studio) — self-hosting fallback.
+    //  3. LOVABLE_API_KEY (Lovable AI Gateway) — legacy Lovable Cloud.
+    const AI_GATEWAY_API_KEY = Deno.env.get("AI_GATEWAY_API_KEY");
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    const useGemini = !!GEMINI_API_KEY;
-    if (!useGemini && !LOVABLE_API_KEY) {
-      return json({ error: "No AI key configured (set GEMINI_API_KEY or LOVABLE_API_KEY)" }, 500);
+    let AI_URL: string;
+    let AI_KEY: string;
+    let AI_MODEL: string;
+    if (AI_GATEWAY_API_KEY) {
+      AI_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
+      AI_KEY = AI_GATEWAY_API_KEY;
+      AI_MODEL = Deno.env.get("AI_MODEL") || "deepseek/deepseek-v4-flash";
+    } else if (GEMINI_API_KEY) {
+      AI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+      AI_KEY = GEMINI_API_KEY;
+      AI_MODEL = Deno.env.get("AI_MODEL") || "gemini-2.5-flash-lite";
+    } else if (LOVABLE_API_KEY) {
+      AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
+      AI_KEY = LOVABLE_API_KEY;
+      AI_MODEL = Deno.env.get("AI_MODEL") || "google/gemini-2.5-flash-lite";
+    } else {
+      return json({ error: "No AI key configured (set AI_GATEWAY_API_KEY)" }, 500);
     }
-    const AI_MODEL = Deno.env.get("AI_MODEL")
-      || (useGemini ? "gemini-2.5-flash-lite" : "google/gemini-2.5-flash-lite");
-    const AI_URL = useGemini
-      ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-      : "https://ai.gateway.lovable.dev/v1/chat/completions";
-    const AI_KEY = useGemini ? GEMINI_API_KEY! : LOVABLE_API_KEY!;
 
     // Service-role client (embed widget is unauthenticated; chatbot is the boundary)
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
